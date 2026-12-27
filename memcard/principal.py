@@ -16,7 +16,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import buscar, copias, estadisticas, generos, jugar, lugares, papelera, poner, servidor, steam
+from . import acceso, buscar, copias, estadisticas, generos, jugar, lugares, papelera, poner, servidor, steam
 from .base import Base
 from .procesos import Mirador, al_frente, cerrar_ventanas
 from .servidor import Error
@@ -83,7 +83,7 @@ class Programa:
         self.acciones = {"buscar": self.buscar, "jugar": self.jugar, "copiar": self.copiar, "juego": self.cambiar, "ajustes": self.ajustar,
                          "carpeta": self.elegir_carpeta, "programa": self.elegir_programa, "imagen": self.elegir_imagen, "lugar": self.elegir_lugar,
                          "poner": self.poner, "deshacer": self.deshacer, "borrar": self.borrar, "limpiar": self.limpiar, "segunda": self.elegir_segunda, "abrir": self.abrir, "agregar": self.agregar, "fondo": self.elegir_fondo,
-                         "bienvenida": self.recibir, "contacto": self.contactar}
+                         "bienvenida": self.recibir, "contacto": self.contactar, "acceso": self.crear_acceso}
 
     # lo que se muestra
 
@@ -391,6 +391,12 @@ class Programa:
             raise Error("dato_invalido", campo="que")
         webbrowser.open(CONTACTO[que])
         return {}
+
+    def crear_acceso(self):
+        puestos = acceso.crear()
+        if not puestos:
+            raise Error("acceso")
+        return {"puestos": puestos}
 
     def elegir_fondo(self, quitar=False):
         """Copia la imagen a los datos del programa: si después se mueve o se borra la original, el fondo sigue."""

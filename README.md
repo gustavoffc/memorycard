@@ -19,7 +19,7 @@ A light launcher for the PC games that don't live in a store.<br>It finds them i
 
 [![Latest version](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=version&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![MIT license](https://img.shields.io/badge/license-MIT-4b4392)](LICENSE)
 
-Free and open source. The whole program weighs 100 KB.
+Free and open source. The whole program weighs 110 KB.
 
 English | [Español](README.es.md)
 
@@ -159,6 +159,8 @@ Games
 
 It starts in English. You can switch to Spanish on the welcome screen or in Settings.
 
+**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon.
+
 ## Privacy
 
 **Your library stays on your computer.** There is no account, no ads and no tracking.
@@ -219,7 +221,7 @@ You can add any program with **Add a game**. Stores that already sync your saves
 <summary><b>Can I make my own animated theme?</b></summary>
 <br>
 
-Yes. The easy way is a GIF or an animated WebP, from Settings. If you can draw with code, put a `.js` file in `datos/temas`. The format is explained in [`web/color.js`](web/color.js), and the four themes in [`web/temas`](web/temas) are good examples.
+Yes. The easy way is a GIF or an animated WebP, from Settings. If you can draw with code, put a `.js` file in `datos/temas`. The format is explained in [`web/color.js`](web/color.js), and the four themes in [`web/temas`](web/temas) are good examples. If a theme doesn't load, Settings says which file it is.
 
 </details>
 
@@ -227,7 +229,7 @@ Yes. The easy way is a GIF or an animated WebP, from Settings. If you can draw w
 <summary><b>How do I update it or remove it?</b></summary>
 <br>
 
-To update, extract the new version over the old one. Your library is kept. To remove it, delete the folder. The save copies stay in your games folder.
+To update, extract the new version over the old one. Your library is kept. To remove it, delete the folder and the shortcuts. The save copies stay in your games folder.
 
 </details>
 

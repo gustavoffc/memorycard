@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from memcard import buscar, copias, estadisticas, generos, jugar, lugares, poner, principal, procesos, servidor, steam
+from memcard import acceso, buscar, copias, estadisticas, generos, jugar, lugares, poner, principal, procesos, servidor, steam
 from memcard.base import Base
 
 
@@ -555,6 +555,39 @@ class Generos(ConCarpeta):
         self.assertEqual(b.juego("uno")["generos"], ["rol"])
 
 
+class Acceso(ConCarpeta):
+    def test_guarda_uno_que_windows_entiende(self):
+        archivo = self.t / "Ñandú é/MemoryCard.lnk"
+        archivo.parent.mkdir()
+        for _ in range(2):  # la segunda vez lo reemplaza
+            acceso.guardar(archivo)
+        crudo = archivo.read_bytes()
+        for texto in ("MemoryCard.pyw", str(acceso.AQUI / "web" / "icono.ico"), "pythonw.exe"):
+            self.assertIn(texto.encode("utf-16-le"), crudo)
+        with self.assertRaises(OSError):
+            acceso.guardar(self.t / "no está/x.lnk")
+
+    def test_dice_donde_pudo(self):
+        (self.t / "a").mkdir()
+        with mock.patch.object(acceso, "carpetas", return_value={"escritorio": self.t / "no está", "inicio": self.t / "a"}):
+            self.assertEqual((acceso.crear(), (self.t / "a/MemoryCard.lnk").is_file()), (["inicio"], True))
+
+    def test_el_python_de_la_tienda_no_usa_el_menu_inicio(self):
+        self.assertEqual(sorted(acceso.carpetas()), ["escritorio", "inicio"])
+        with mock.patch.object(acceso.sys, "executable", r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\Python\python.exe"):
+            self.assertEqual(sorted(acceso.carpetas()), ["escritorio"])
+
+    def test_el_navegador_no_ofrece_traducir(self):
+        pagina = (acceso.AQUI / "web/index.html").read_text(encoding="utf-8")
+        for marca in ('translate="no"', '<meta name="google" content="notranslate">'):
+            self.assertIn(marca, pagina)
+
+    def test_el_icono_tiene_todos_los_tamanos(self):
+        datos = (acceso.AQUI / "web/icono.ico").read_bytes()
+        n = int.from_bytes(datos[4:6], "little")
+        self.assertEqual([datos[6 + 16 * k] or 256 for k in range(n)], [16, 20, 24, 32, 40, 48, 64, 128, 256])
+
+
 class Biblioteca(ConCarpeta):
     """El programa entero, sin ventana y sin internet."""
 
@@ -805,6 +838,13 @@ class Biblioteca(ConCarpeta):
         steam.generos_de.return_value = {10: []}
         self.p.al_abrir()
         self.assertEqual(self.p.base.juego("uno")["generos"], [])
+
+    def test_acceso_directo(self):
+        for puestos in (["escritorio", "inicio"], ["inicio"]):
+            with mock.patch.object(principal.acceso, "crear", return_value=puestos):
+                self.assertEqual(self.p.crear_acceso(), {"puestos": puestos})
+        with mock.patch.object(principal.acceso, "crear", return_value=[]), self.assertRaises(servidor.Error):
+            self.p.crear_acceso()
 
     def test_estadisticas_desde_el_programa(self):
         b = self.p.base

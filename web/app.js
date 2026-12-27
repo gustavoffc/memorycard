@@ -48,8 +48,11 @@ const hacer = (ruta, datos = {}, alFinal) => async () => {
 
 function decir(texto, malo = false) {
   const a = h("p.aviso", { class: "aviso" + (malo ? " malo" : "") }, texto);
-  $("#avisos").append(a);
-  setTimeout(() => a.remove(), malo ? 9000 : 6000);
+  const lugar = $("#avisos");
+  lugar.append(a);
+  lugar.hidePopover();
+  lugar.showPopover();  // queda por encima de cualquier cuadro abierto
+  setTimeout(() => { a.remove(); if (!lugar.children.length) lugar.hidePopover(); }, malo ? 9000 : 6000);
 }
 
 const regional = () => (D.ajustes.idioma === "es" ? "es-AR" : "en-US");
@@ -240,6 +243,7 @@ const PANTALLAS = {
         D.ajustes.segunda && !D.ajustes.segunda_esta ? h("p", {}, t("a_segunda_falta")) : null,
         h("p.con-boton", {}, h("span.ruta", {}, D.ajustes.segunda || t("a_segunda_no")), D.ajustes.segunda ? boton(t("a_segunda_quitar"), hacer("segunda", { quitar: true }), "suave") : null,
           boton(t(D.ajustes.segunda ? "cambiar" : "elegir_segunda"), hacer("segunda"), "", { disabled: !!D.tarea }))),
+      h("section.ajuste", {}, h("h2", {}, t("a_acceso")), h("p", {}, t("a_acceso_txt")), h(".botones", {}, botonAcceso())),
       h("section.ajuste", {}, h("h2", {}, t("a_contacto")), h("p", {}, t("a_contacto_txt")), contacto()));
   },
 };
@@ -253,9 +257,9 @@ function elegirTema() {
   const { color, fondo, tono } = D.ajustes, sinCambios = () => pintarPantalla();  // si se arrepiente en el cuadro de Windows, la marca vuelve a su lugar
   const muestra = (cual) => {
     const cuadro = h("span.cuadro", {}, cual === "fondo" && !fondo ? h("span.poner", {}, "+") : h("span.botoncito", {}, icono("jugar")));
-    pintarMuestra(cuadro, cual).catch(() => {});
+    pintarMuestra(cuadro, cual).catch(() => { if (D.ajustes.personales.includes(cual)) cuadro.nextSibling.textContent = t("tema_malo", { archivo: cual + ".js" }); });
     return h("label.muestra", {}, h("input", { type: "radio", name: "color", value: cual, checked: color === cual,
-      onchange: cual === "fondo" && !fondo ? hacer("fondo", {}, sinCambios) : hacer("ajustes", { color: cual }) }), cuadro, h("span", {}, D.ajustes.personales.includes(cual) ? "" : t("color_" + cual)));
+      onchange: cual === "fondo" && !fondo ? hacer("fondo", {}, sinCambios) : hacer("ajustes", { color: cual }) }), cuadro, h("span", {}, D.ajustes.personales.includes(cual) ? cual : t("color_" + cual)));
   };
   const barra = h("input", { type: "range", name: "tono", min: 0, max: 359, value: tono, "aria-label": t("a_tono"),
     oninput: (e) => { D.ajustes.tono = +e.target.value; ambientar(actual()); pintarMuestra($('.muestra [value="propio"] + .cuadro'), "propio"); }, onchange: (e) => hacer("ajustes", { tono: +e.target.value })() });
@@ -440,6 +444,9 @@ function abrirEditor(j) {
 
 const contacto = () => h(".botones", {}, boton(t("github"), hacer("contacto", { que: "github" })), boton(t("reportar"), hacer("contacto", { que: "reporte" })));
 
+/** El acceso directo con el logo: un .pyw muestra siempre el ícono de Python. */
+const botonAcceso = () => boton(t("acceso"), hacer("acceso", {}, ({ puestos }) => decir(t(puestos.length > 1 ? "m_acceso" : "m_acceso_" + puestos[0]))));
+
 /** Se ve una sola vez, la primera que se abre el programa. */
 function pintarBienvenida() {
   const d = $("#bienvenida");
@@ -449,7 +456,7 @@ function pintarBienvenida() {
   d.replaceChildren(manchas(pintura(colores), document.documentElement.dataset.tema === "claro"), h(".recibo", {},
     h(".saludo", {}, h("h1", {}, t("bv_titulo")), h("p.grande", {}, t("bv_gracias")), h("p.grande", {}, t("bv_para")),
       h("section", {}, h("h2", {}, t("bv_privado")), h("p", {}, t("bv_privado_txt"))),
-      h(".botones", {}, h("button.principal", { type: "button", autofocus: true, onclick: hacer("bienvenida") }, t("bv_empezar")), ...contacto().childNodes)),
+      h(".botones", {}, h("button.principal", { type: "button", autofocus: true, onclick: hacer("bienvenida") }, t("bv_empezar")), botonAcceso()), h(".botones", {}, ...contacto().childNodes)),
     h(".tarjeta", {}, h("ul", {}, [["biblioteca", "juntos"], ["reloj", "horas"], ["partidas", "partidas"], ["vitrina", "temas"]].map(([dibujo, que]) =>
       h("li", {}, icono(dibujo), h("div", {}, h("h2", {}, t("bv_" + que)), h("p", {}, t(`bv_${que}_txt`))))))),
     opciones("idioma", [["en", "English"], ["es", "Español"]])));
