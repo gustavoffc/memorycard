@@ -130,6 +130,17 @@ progress { width: 100%; height: 6px; accent-color: var(--acento); }
 .tapa:hover .encima, .tapa:focus-within .encima, .tapa:hover .tocar, .tapa:focus-within .tocar { opacity: 1; }
 @media (hover: none) { .tocar, .encima { opacity: 1; } }
 
+/* al cambiar de vista: la barra se desliza y las portadas viajan */
+[data-cambio] #estante { view-transition-name: estante; }
+[data-cambio] #pantalla { view-transition-name: pantalla; }
+[data-cambio] :is(#estante, #pantalla) > #filtro, [data-cambio] .barra > #filtro { view-transition-name: filtro; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
+::view-transition-group(estante), ::view-transition-group(pantalla) { overflow: clip; }
+::view-transition-old(estante), ::view-transition-new(estante), ::view-transition-old(pantalla), ::view-transition-new(pantalla) { width: auto; height: auto; }
+
+.recomendado { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 5px; background: var(--acento); color: var(--en-acento); font-size: 13px; font-weight: 600; }
+
 /* páginas */
 #pantalla { position: relative; overflow-y: auto; }
 .pagina { padding: 28px 32px 48px; }
@@ -160,7 +171,7 @@ progress { width: 100%; height: 6px; accent-color: var(--acento); }
 .ficha .mando { padding: 0; }
 .vitrina .barra { position: relative; z-index: 2; grid-area: 1 / 1; margin: 0; padding: 16px 20px; }
 .vitrina .barra button, .vitrina .barra select, .vitrina .barra input { background: color-mix(in oklch, var(--solido) 84%, transparent); }
-.tira { position: relative; z-index: 2; grid-area: 3 / 1; display: flex; align-items: flex-end; gap: 12px; height: 212px; padding: 14px 36px 22px; overflow-x: auto; scroll-behavior: smooth; scroll-padding-inline: 36px; }
+.tira { position: relative; z-index: 2; grid-area: 3 / 1; display: flex; align-items: flex-end; gap: 12px; height: 222px; padding: 14px 36px 18px; overflow-x: auto; scrollbar-width: auto; scrollbar-color: color-mix(in oklch, var(--texto) 62%, transparent) transparent; scroll-behavior: smooth; scroll-padding-inline: 36px; }
 .tira button { flex: none; width: 96px; padding: 0; background: none; border-radius: 6px; opacity: .85; transition: width .2s ease-out, opacity .2s; }
 .tira button:hover:enabled { background: none; opacity: 1; }
 .tira [aria-current] { width: 114px; opacity: 1; }

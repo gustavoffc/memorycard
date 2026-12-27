@@ -13,6 +13,7 @@ import traceback
 import urllib.request
 import webbrowser
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -24,10 +25,11 @@ from .servidor import Error
 AQUI = Path(__file__).resolve().parent.parent
 CADA = 2           # segundos entre una mirada y otra mientras se juega
 ANOTAR = 60        # cada cuánto se guarda lo contado
+VIGILAR = 5        # cada cuánto se mira si hay un juego abierto por fuera
 ESTADOS = (None, "jugando", "pendiente", "pausado", "terminado", "abandonado")
 AJUSTES = {"idioma": ("es", "en"), "tema": ("sistema", "claro", "oscuro"), "orden": ("nombre", "ultima", "horas"),
            "vista": ("lista", "mural", "vitrina"), "tono": range(360),
-           "animar": ("siempre", "frente", "nunca"), "cuadros": ("ahorro", "normal", "alta"),
+           "animar": ("siempre", "frente", "nunca"), "cuadros": ("ahorro", "normal", "alta"), "afuera": (False, True),
            "color": ("juego", "fondo", "propio", "torii", "luna", "ciudad", "reino", "grafito", "medianoche", "oceano", "hielo", "bosque", "retro", "oro", "lava", "atardecer", "sakura", "neon", "uva")}
 FONDO_MAX = 40     # megas
 PERFIL = "https://github.com/gustavoffc"
@@ -77,7 +79,9 @@ class Programa:
         self.visto = 0         # hasta qué aviso ya se mostró, aunque la ventana se cierre y se vuelva a abrir
         self.partidas = {}     # id → {"estado", "lugares"}
         self.segunda_falta = False  # ya se avisó que la segunda carpeta no está
-        self._turno = threading.Lock()
+        self.afuera = bool(self.base.ajuste("afuera"))  # contar también los juegos que se abren sin MemoryCard
+        self.salir = False     # le deja el lugar a una versión más nueva
+        self._turno, self._lugar = threading.Lock(), threading.Lock()
         self.consultas = {"todo": self.todo, "estado": self.estado, "steam": self.buscar_en_steam, "copias": self.ver_copias, "destino": self.ver_destino, "borrado": self.ver_borrado,
                           "estadisticas": self.ver_estadisticas, "resumen": self.ver_resumen, "historia": self.ver_historia}
         self.acciones = {"buscar": self.buscar, "jugar": self.jugar, "copiar": self.copiar, "juego": self.cambiar, "ajustes": self.ajustar,
@@ -100,7 +104,7 @@ class Programa:
         return self.base.ajuste("idioma") or "en"
 
     def _ajustes(self):
-        a = {"idioma": self._idioma(), "tema": "sistema", "orden": "nombre", "vista": "lista", "color": "juego", "tono": 275, "animar": "frente", "cuadros": "normal",
+        a = {"idioma": self._idioma(), "tema": "sistema", "orden": "nombre", "vista": "lista", "color": "juego", "tono": 275, "animar": "frente", "cuadros": "normal", "afuera": False,
              **{c: v for c in AJUSTES if (v := self.base.ajuste(c)) is not None}}
         personales = self.personales()
         if a["color"] not in (*AJUSTES["color"], *personales):
@@ -281,6 +285,8 @@ class Programa:
                 self.base.guardar(j["id"], generos=hallados[j["steam"]])
 
     def al_abrir(self):
+        if self.afuera and (lugar := acceso.arranque()) and lugar.is_file():
+            acceso.con_windows(True, *self._al_arrancar())  # por si la carpeta del programa cambió de lugar
         self.mirar_partidas()
         self._poner_generos()
 
@@ -379,7 +385,14 @@ class Programa:
             if v not in AJUSTES.get(c, ()) and not (c == "color" and v in self.personales()):
                 raise Error("dato_invalido", campo=c)
             self.base.ajustar(c, v)
+        if "afuera" in cambios:
+            self.afuera = bool(cambios["afuera"])
+            if not acceso.con_windows(self.afuera, *self._al_arrancar()) and self.afuera:
+                self.avisar("sin_arranque")
         return {}
+
+    def _al_arrancar(self):
+        return ["--segundo-plano", *([] if self.datos.resolve() == AQUI / "datos" else ["--datos", str(self.datos.resolve())])]
 
     def recibir(self):
         """La bienvenida ya se vio: no aparece más."""
@@ -644,11 +657,10 @@ class Programa:
 
     def jugar(self, id, disco=0):
         j = self._juego(id)
-        if self.jugando:
-            raise Error("jugando")
-        if not j["programa"] or not os.path.exists(j["programa"]):
+        if not self.jugando and (not j["programa"] or not os.path.exists(j["programa"])):
             raise Error("programa_no_esta")
-        self.jugando = {"id": id, "nombre": j["nombre"], "abierto": 0, "estado": "abriendo"}
+        if not self._ocupar(j):
+            raise Error("jugando")
         try:
             jugar.abrir(j["programa"], jugar.argumentos(j, disco))
         except jugar.NoAbre as e:
@@ -657,7 +669,34 @@ class Programa:
         threading.Thread(target=self._contar, args=(j,), daemon=True).start()
         return {}
 
-    def _contar(self, j):
+    def _ocupar(self, j):
+        """Se cuenta un juego por vez."""
+        with self._lugar:
+            if self.jugando:
+                return False
+            self.jugando = {"id": j["id"], "nombre": j["nombre"], "abierto": 0, "estado": "abriendo"}
+            return True
+
+    def vigilar(self):
+        """Mientras esté activado, cuenta los juegos que se abren sin MemoryCard."""
+        mirador, abierta = Mirador(), False
+        while True:
+            time.sleep(VIGILAR)
+            if abierta and not self.ventana_abierta() and not self.tarea:
+                self.indice.soltar()
+            abierta = self.ventana_abierta()
+            if self.afuera and not self.jugando:
+                self.mirar_afuera(mirador)
+
+    def mirar_afuera(self, mirador):
+        try:
+            j = jugar.por_fuera(mirador.rutas(), self.base.juegos(), self.base.ajuste("carpeta"))
+        except OSError:
+            return  # Windows no dio la lista: se vuelve a mirar enseguida
+        if j and self._ocupar(j):
+            self._contar(j, afuera=True)
+
+    def _contar(self, j, afuera=False):
         id, mirador, cuenta, sesion, anotado = j["id"], Mirador(), jugar.Cuenta(time.monotonic()), None, 0
         final = "terminado"
         try:
@@ -668,8 +707,9 @@ class Programa:
                 if pids and sesion is None:
                     sesion = self.base.empezar_sesion(id, time.time())
                     self.base.guardar(id, nuevo=0, **({"estado": "jugando"} if j["estado"] in (None, "pendiente", "pausado") else {}))
-                    self.cerrar_ventana()
-                    self.indice.soltar()
+                    if not afuera:
+                        self.cerrar_ventana()
+                        self.indice.soltar()
                 self.jugando = {**self.jugando, "abierto": cuenta.abierto, "estado": "jugando" if sesion else "abriendo"}
                 if sesion and cuenta.abierto - anotado >= ANOTAR:
                     anotado = cuenta.abierto
@@ -684,14 +724,19 @@ class Programa:
             traceback.print_exc()
             self.avisar("inesperado", detalle=f"{type(e).__name__}: {e}")
         como = self._copiar_uno(id) if sesion else None
-        self.avisar("sesion" if final == "terminado" else "no_abrio", juego=j["nombre"], abierto=cuenta.abierto, como=como)
-        self.abrir_ventana()
+        if not afuera or self.ventana_abierta() or como in ("fallo", "nube"):  # sin ventana, solo se guarda para después lo que salió mal
+            self.avisar("sesion" if final == "terminado" else "no_abrio", juego=j["nombre"], abierto=cuenta.abierto, como=como)
+        if not afuera:
+            self.abrir_ventana()
         self.jugando = None
 
     # ventana
 
+    def ventana_abierta(self):
+        return self.ventana is not None and self.ventana.poll() is None
+
     def abrir_ventana(self):
-        if not self.con_ventana or (self.ventana and self.ventana.poll() is None):
+        if not self.con_ventana or self.ventana_abierta():
             return
         edge = buscar_edge()
         if not edge:
@@ -703,33 +748,50 @@ class Programa:
             "--hide-crash-restore-bubble", "--disable-features=Translate,msEdgeSidebarV2,msHubApps,msStartupBoost"])
 
     def cerrar_ventana(self):
-        if self.ventana and self.ventana.poll() is None:
+        if self.ventana_abierta():
             cerrar_ventanas(self.ventana.pid)
 
-    def mostrar(self):
+    def mostrar(self, renovar=False):
+        """Lo pide quien abre el programa otra vez. Si llegó una versión nueva y acá no hay nada en curso, le deja el lugar."""
+        if not self.ventana_abierta():
+            if renovar and not self.jugando and not self.tarea:
+                self.salir = True
+                return {"sale": True}
+            threading.Thread(target=self.al_abrir, daemon=True).start()
         self.abrir_ventana()
         return {}
 
     def esperar(self):
-        """Sigue vivo mientras haya ventana, juego o copia en curso."""
-        while True:
+        """Sigue vivo mientras haya ventana, juego o copia en curso, o si tiene que contar los juegos abiertos por fuera."""
+        while not self.salir:
             time.sleep(.5)
             abierta = self.ventana is None or self.ventana.poll() is None
-            if not self.con_ventana or abierta or self.jugando or self.tarea:
+            if not self.con_ventana or abierta or self.jugando or self.tarea or self.afuera:
                 continue
             return
 
 
-def _ya_abierto(archivo):
-    """Si ya está andando, le pide que muestre la ventana."""
+def _firma():
+    """Cambia cuando se actualiza el programa."""
+    return zlib.crc32(repr([(a.name, a.stat().st_size, int(a.stat().st_mtime)) for a in sorted((AQUI / "memcard").glob("*.py"))]).encode())
+
+
+def _ya_abierto(archivo, callado=False):
+    """Si ya está andando, le pide que muestre la ventana. Si el que anda es de una versión anterior, espera a que le deje el lugar."""
     try:
         d = json.loads(archivo.read_text())
         url = f"http://127.0.0.1:{d['puerto']}"
-        pedido = urllib.request.Request(f"{url}/api/mostrar", b"{}", {"Cookie": f"mc={d['clave']}", "Origin": url})
+        cuerpo = None if callado else json.dumps({"renovar": True} if d.get("firma", _firma()) != _firma() else {}).encode()
+        pedido = urllib.request.Request(f"{url}/api/{'estado' if callado else 'mostrar'}", cuerpo, {"Cookie": f"mc={d['clave']}", "Origin": url})
         with urllib.request.urlopen(pedido, timeout=3) as r:
-            return r.status == 200
+            if not json.load(r).get("sale"):
+                return True
     except (OSError, ValueError, KeyError):
         return False
+    tope = time.monotonic() + 10
+    while archivo.exists() and time.monotonic() < tope:
+        time.sleep(.1)
+    return False
 
 
 def main():
@@ -737,24 +799,29 @@ def main():
     opciones.add_argument("--datos", default=AQUI / "datos", help="dónde guardar la biblioteca")
     opciones.add_argument("--puerto", type=int, default=0)
     opciones.add_argument("--sin-ventana", action="store_true", help="para programar: imprime la dirección y no abre nada")
+    opciones.add_argument("--segundo-plano", action="store_true", help="para arrancar con Windows: cuenta los juegos abiertos por fuera, sin mostrar la ventana")
     o = opciones.parse_args()
     datos = Path(o.datos)
     datos.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None:  # con doble clic no hay consola: los errores van a un archivo
         sys.stdout = sys.stderr = open(datos / "errores.txt", "w", encoding="utf-8", buffering=1)
     abierto = datos / "abierto.json"
-    if not o.sin_ventana and _ya_abierto(abierto):
+    if not o.sin_ventana and _ya_abierto(abierto, o.segundo_plano):
         return
     programa = Programa(datos, not o.sin_ventana)
+    if o.segundo_plano and not programa.afuera:  # quedó el acceso directo, pero ya se desactivó
+        return programa.base.cerrar()
     programa.acciones["mostrar"] = programa.mostrar
     s = servidor.crear(programa, o.puerto)
     programa.url = f"http://127.0.0.1:{s.server_port}/?k={s.clave}"
-    abierto.write_text(json.dumps({"puerto": s.server_port, "clave": s.clave}))
+    abierto.write_text(json.dumps({"puerto": s.server_port, "clave": s.clave, "firma": _firma()}))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     if o.sin_ventana:
         print(programa.url, flush=True)
-    programa.abrir_ventana()
-    threading.Thread(target=programa.al_abrir, daemon=True).start()
+    if not o.segundo_plano:
+        programa.abrir_ventana()
+        threading.Thread(target=programa.al_abrir, daemon=True).start()
+    threading.Thread(target=programa.vigilar, daemon=True).start()
     try:
         programa.esperar()
     except KeyboardInterrupt:

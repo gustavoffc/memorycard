@@ -231,6 +231,7 @@ const PANTALLAS = {
 
   ajustes() {
     return h(".pagina.angosta", {}, h("header.barra", {}, h("h1", {}, t("ajustes"))),
+      h("section.ajuste", {}, h("h2", {}, t("a_acceso"), recomendado()), h("p", {}, t("a_acceso_txt")), h(".botones", {}, botonAcceso())),
       h("section.ajuste", {}, h("h2", {}, t("a_color")), h("p", {}, t("a_color_txt")), elegirTema()),
       esEscena() || (conFondo() && /\.(gif|webp)$/.test(D.ajustes.fondo)) ? h("section.ajuste", {}, h("h2", {}, t("a_animar")), h("p", {}, t("a_animar_txt")),
         opciones("animar", ["frente", "siempre", "nunca"].map((v) => [v, t("animar_" + v)])),
@@ -243,7 +244,7 @@ const PANTALLAS = {
         D.ajustes.segunda && !D.ajustes.segunda_esta ? h("p", {}, t("a_segunda_falta")) : null,
         h("p.con-boton", {}, h("span.ruta", {}, D.ajustes.segunda || t("a_segunda_no")), D.ajustes.segunda ? boton(t("a_segunda_quitar"), hacer("segunda", { quitar: true }), "suave") : null,
           boton(t(D.ajustes.segunda ? "cambiar" : "elegir_segunda"), hacer("segunda"), "", { disabled: !!D.tarea }))),
-      h("section.ajuste", {}, h("h2", {}, t("a_acceso")), h("p", {}, t("a_acceso_txt")), h(".botones", {}, botonAcceso())),
+      h("section.ajuste", {}, h("h2", {}, t("a_afuera")), h("p", {}, t("a_afuera_txt")), opciones("afuera", [[false, t("a_apagado")], [true, t("a_encendido")]])),
       h("section.ajuste", {}, h("h2", {}, t("a_contacto")), h("p", {}, t("a_contacto_txt")), contacto()));
   },
 };
@@ -293,7 +294,7 @@ function tapa(j, conNombre) {
   return h("li.tapa", {},
     boton([h("span.portada", {}, ...portada(j).childNodes, conNombre ? null : h("span.encima", {}, datos), j.nuevo ? h("span.nuevo", {}, t("nuevo")) : null,
       sello ? h("span", { class: "sello " + sello, title: dicho }, icono("partidas")) : null), conNombre ? h("span.pie", {}, h("span.nombre", {}, j.nombre), h("br"), datos[1]) : null],
-    () => ir("juego", j.id), "abrir", { "aria-label": [j.nombre, dicho].filter(Boolean).join(". ") }),
+    () => ir("juego", j.id), "abrir", { "data-id": j.id, "aria-label": [j.nombre, dicho].filter(Boolean).join(". ") }),
     varios(j) ? boton(icono("jugar"), () => ir("juego", j.id), "tocar", { title: t("elegir_disco"), "aria-label": `${t("elegir_disco")}: ${j.nombre}` })
       : boton(icono("jugar"), hacer("jugar", { id: j.id, disco: 0 }), "tocar", { title: t("jugar"), "aria-label": `${t("jugar")}: ${j.nombre}`, disabled: !!D.jugando }));
 }
@@ -301,8 +302,20 @@ function tapa(j, conNombre) {
 /** Un juego por vez, con su arte de punta a punta y los demás abajo. */
 function vitrina(barra, lista) {
   const j = lista.find((x) => x.id === actual()?.id) || lista[0];
-  return h("article.vitrina", {}, escena(j), barra, h(".tira", { "aria-label": t("biblioteca"), role: "group" }, lista.map((x) =>
+  rumbo = null;
+  return h("article.vitrina", { onwheel: rodar }, escena(j), barra, h(".tira", { "aria-label": t("biblioteca"), role: "group", onscrollend: () => { rumbo = null; } }, lista.map((x) =>
     boton(portada(x), () => (x.id === $(".tira [aria-current]")?.dataset.id ? ir("juego", x.id) : mostrar(x)), "", { "data-id": x.id, "aria-label": x.nombre, title: x.nombre, "aria-current": x.id === j.id ? "true" : null }))));
+}
+
+/** La rueda desliza la tira. Cada paso suma desde donde iba a parar: si no, al girar rápido se frena. */
+let rumbo = null;
+function rodar(e) {
+  const tira = $(".tira"), todo = $("#pantalla");
+  if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (!e.target.closest(".tira") && todo.scrollHeight > todo.clientHeight) return;  // ventana muy baja: la rueda sigue bajando la página
+  e.preventDefault();
+  rumbo = Math.max(0, Math.min(tira.scrollWidth - tira.clientWidth, (rumbo ?? tira.scrollLeft) + e.deltaY * (e.deltaMode ? 80 : 2)));
+  tira.scrollTo({ left: rumbo });
 }
 
 function escena(j) {
@@ -320,7 +333,7 @@ function mostrar(j) {
   acomodar();
   ambientar(j);
 }
-const acomodar = () => $(".tira [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+const acomodar = (behavior = "auto") => $(".tira [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center", behavior });
 
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || e.target.matches("input, select") || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -445,7 +458,8 @@ function abrirEditor(j) {
 const contacto = () => h(".botones", {}, boton(t("github"), hacer("contacto", { que: "github" })), boton(t("reportar"), hacer("contacto", { que: "reporte" })));
 
 /** El acceso directo con el logo: un .pyw muestra siempre el ícono de Python. */
-const botonAcceso = () => boton(t("acceso"), hacer("acceso", {}, ({ puestos }) => decir(t(puestos.length > 1 ? "m_acceso" : "m_acceso_" + puestos[0]))));
+const recomendado = () => h("span.recomendado", {}, t("recomendado"));
+const botonAcceso = (...mas) => boton([t("acceso"), ...mas], hacer("acceso", {}, ({ puestos }) => decir(t(puestos.length > 1 ? "m_acceso" : "m_acceso_" + puestos[0]))));
 
 /** Se ve una sola vez, la primera que se abre el programa. */
 function pintarBienvenida() {
@@ -456,7 +470,7 @@ function pintarBienvenida() {
   d.replaceChildren(manchas(pintura(colores), document.documentElement.dataset.tema === "claro"), h(".recibo", {},
     h(".saludo", {}, h("h1", {}, t("bv_titulo")), h("p.grande", {}, t("bv_gracias")), h("p.grande", {}, t("bv_para")),
       h("section", {}, h("h2", {}, t("bv_privado")), h("p", {}, t("bv_privado_txt"))),
-      h(".botones", {}, h("button.principal", { type: "button", autofocus: true, onclick: hacer("bienvenida") }, t("bv_empezar")), botonAcceso()), h(".botones", {}, ...contacto().childNodes)),
+      h(".botones", {}, h("button.principal", { type: "button", autofocus: true, onclick: hacer("bienvenida") }, t("bv_empezar")), botonAcceso(recomendado())), h(".botones", {}, ...contacto().childNodes)),
     h(".tarjeta", {}, h("ul", {}, [["biblioteca", "juntos"], ["reloj", "horas"], ["partidas", "partidas"], ["vitrina", "temas"]].map(([dibujo, que]) =>
       h("li", {}, icono(dibujo), h("div", {}, h("h2", {}, t("bv_" + que)), h("p", {}, t(`bv_${que}_txt`))))))),
     opciones("idioma", [["en", "English"], ["es", "Español"]])));
@@ -481,7 +495,7 @@ function pintarPantalla() {
   document.documentElement.dataset.que = vista.que;
   const corrida = $(".tira")?.scrollLeft;
   $("#pantalla").replaceChildren(PANTALLAS[vista.que]());
-  if (corrida != null && $(".tira")) $(".tira").scrollTo({ left: corrida, behavior: "instant" }); else acomodar();
+  if (corrida != null && $(".tira")) $(".tira").scrollTo({ left: corrida, behavior: "instant" }); else acomodar("instant");
   if ($("#pista")) $("#pista").hidden = true;
   ambientar((vista.que === "resumen" && deJuego(E.resumen?.juegos[0]?.id)) || actual());
 }
@@ -496,7 +510,42 @@ function pintarTodo() {
   if (ajuste) $(`.ajuste [name="${ajuste}"]${activo.type === "radio" ? ":checked" : ""}`)?.focus({ preventScroll: true });
 }
 
+/** Las portadas que se ven llevan un nombre: así el navegador sabe cuál es cuál antes y después del cambio. */
+function nombrarTapas() {
+  const lugar = new Map(D.juegos.map((j, n) => [j.id, n])), vistas = [...document.querySelectorAll("#pantalla [data-id] .portada")].filter((p) => {
+    const r = p.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  });
+  for (const p of vistas) p.style.viewTransitionName = "tapa-" + lugar.get(p.closest("[data-id]").dataset.id);
+  return vistas;
+}
+
+/** Cambia de vista sin saltos: la barra se achica o se estira y cada portada viaja a su lugar nuevo. */
+let cambioDeVista = null;
+function pintarConCambio() {
+  const raiz = document.documentElement;
+  if (!document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return pintarYa();
+  raiz.dataset.cambio = "";
+  nombrarTapas();
+  const este = cambioDeVista = document.startViewTransition(async () => {
+    pintarYa();
+    const listas = Promise.all(nombrarTapas().map((p) => p.querySelector("img")?.decode().catch(() => {})));
+    await Promise.race([listas, new Promise((r) => setTimeout(r, 120))]);  // que ninguna portada llegue en blanco
+  });
+  este.ready.catch(() => {});  // se interrumpe si se cambia otra vez enseguida
+  este.finished.finally(() => {
+    if (este !== cambioDeVista) return;
+    delete raiz.dataset.cambio;
+    for (const p of document.querySelectorAll('[style*="view-transition-name"]')) p.style.viewTransitionName = "";
+  });
+}
+
 function pintar() {
+  const antes = document.documentElement.dataset.vista;
+  if (antes && antes !== D.ajustes.vista) pintarConCambio(); else pintarYa();
+}
+
+function pintarYa() {
   const raiz = document.documentElement;
   raiz.lang = D.ajustes.idioma;
   raiz.dataset.vista = D.ajustes.vista;
@@ -515,6 +564,7 @@ async function actualizar() {
 
 function contar(a) {
   if (a.clase === "busqueda") return decir(a.nuevos > 1 ? t("m_busqueda", { n: a.nuevos }) : t("m_busqueda_" + a.nuevos));
+  if (a.clase === "sin_arranque") return decir(t("m_sin_arranque"), true);
   if (a.clase === "sin_red") return decir(t("m_sin_red"), true);
   if (["puesta", "deshecha", "borrado", "limpio", "segunda_lista"].includes(a.clase)) return decir(t("m_" + a.clase, a));
   if (a.clase === "sesion" && vista.que in E) cargarEstadisticas();

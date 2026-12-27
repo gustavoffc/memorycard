@@ -5,6 +5,8 @@ import os
 import re
 import subprocess
 
+from .buscar import PROGRAMAS_NO
+
 ESPERA = 120  # segundos para que el juego aparezca
 RELEVO = 12   # segundos sin ningún programa: algunos se cierran y abren otro
 HUECO = 30    # si pasó más que esto entre dos miradas, la compu estuvo suspendida
@@ -49,6 +51,29 @@ def del_juego(rutas, juego):
         return {pid for pid, r in rutas.items() if any((n := os.path.normcase(r)) == c or n.startswith(os.path.join(c, "")) for c in mios)}
     carpeta = os.path.normcase(os.path.join(juego["carpeta"], ""))
     return {pid for pid, r in rutas.items() if os.path.normcase(r).startswith(carpeta) and not NO_CUENTAN.search(os.path.basename(r))}
+
+
+def por_fuera(rutas, juegos, raiz):
+    """Qué juego está abierto sin que lo haya abierto MemoryCard, o None.
+
+    Es más exigente que del_juego: no hay un clic en Jugar que diga cuál es. Un emulador abierto no dice qué juego corre,
+    así que no cuenta. Fuera de la carpeta de juegos solo vale el programa exacto, porque al lado puede haber cualquier cosa.
+    """
+    abiertos = {os.path.normcase(r) for r in rutas.values()}
+    claros = [r for r in abiertos if not (NO_CUENTAN.search(n := os.path.basename(r)) or PROGRAMAS_NO.search(n))]
+    raiz, mejor = os.path.normcase(os.path.join(raiz, "")) if raiz else None, (0, None)
+    for j in juegos:
+        if j["tipo"] == "dolphin" or not j["presente"] or j["oculto"] or not j["programa"]:
+            continue
+        carpeta = os.path.normcase(os.path.join(j["carpeta"] or "", ""))
+        if j["extra"].get("cuenta"):
+            esta = bool(del_juego(rutas, j))
+        else:
+            esta = os.path.normcase(j["programa"]) in abiertos or (
+                raiz and carpeta.startswith(raiz) and carpeta != raiz and any(r.startswith(carpeta) for r in claros))
+        if esta and len(carpeta) >= mejor[0]:  # si una carpeta está dentro de otra, es el de más adentro
+            mejor = len(carpeta), j
+    return mejor[1]
 
 
 def launcher_abierto(rutas, juego):

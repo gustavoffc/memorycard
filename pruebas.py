@@ -415,6 +415,21 @@ class Jugar(unittest.TestCase):
         self.assertEqual(jugar.argumentos(d, 1), ["-b", "-e", "c.iso"])
         self.assertEqual(jugar.argumentos(d, 9)[-1], "c.iso")
 
+    def test_que_juego_se_abrio_por_fuera(self):
+        def j(id, carpeta, programa, **mas):
+            return {"id": id, "tipo": "pc", "carpeta": carpeta, "programa": programa, "presente": 1, "oculto": 0, "extra": {}, **mas}
+        juegos = [j("uno", r"D:\J\Uno", r"D:\J\Uno\Uno.exe"), j("adentro", r"D:\J\Uno\Extra\Dos", r"D:\J\Uno\Extra\Dos\dos.exe"), j("suelto", r"D:\J", r"D:\J\suelto.exe"),
+                  j("agregado", r"C:\Escritorio", r"C:\Escritorio\a.exe"), j("editor", r"D:\J\Ed", r"D:\J\Ed\RPG Editor.exe"), j("oculto", r"D:\J\O", r"D:\J\O\o.exe", oculto=1),
+                  j("ausente", r"D:\J\A", r"D:\J\A\a.exe", presente=0), j("disco", r"D:\J\Dolphin", r"D:\J\Dolphin\Dolphin.exe", tipo="dolphin"),
+                  j("lanzado", r"D:\L", r"D:\L\lanza.exe", extra={"cuenta": [r"C:\V\juego.exe"]}), j("sin", None, None)]
+        for ruta, id in {r"d:\j\uno\bin\Win64\Uno-Shipping.exe": "uno", r"D:\J\Uno\Extra\Dos\dos.exe": "adentro", r"D:\J\Uno 2\x.exe": None, r"D:\J\Uno\unins000.exe": None,
+                         r"D:\J\Uno\UnityCrashHandler64.exe": None, r"D:\J\suelto.exe": "suelto", r"D:\J\otro.exe": None, r"C:\Escritorio\a.exe": "agregado",
+                         r"C:\Escritorio\b\b.exe": None, r"D:\J\Ed\RPG Editor.exe": "editor", r"D:\J\O\o.exe": None, r"D:\J\A\a.exe": None, r"D:\J\Dolphin\Dolphin.exe": None,
+                         r"D:\L\lanza.exe": None, r"C:\V\juego.exe": "lanzado"}.items():
+            with self.subTest(ruta):
+                self.assertEqual((jugar.por_fuera({7: r"C:\Windows\explorer.exe", 8: ruta}, juegos, r"D:\J") or {}).get("id"), id)
+        self.assertIsNone(jugar.por_fuera({8: r"D:\J\Uno\bin\x.exe"}, juegos, None))
+
     def test_se_ve_este_mismo_programa(self):
         rutas = procesos.Mirador().rutas()
         self.assertTrue(rutas[os.getpid()].lower().endswith(".exe"))
@@ -571,6 +586,16 @@ class Acceso(ConCarpeta):
         (self.t / "a").mkdir()
         with mock.patch.object(acceso, "carpetas", return_value={"escritorio": self.t / "no está", "inicio": self.t / "a"}):
             self.assertEqual((acceso.crear(), (self.t / "a/MemoryCard.lnk").is_file()), (["inicio"], True))
+
+    def test_arrancar_con_windows(self):
+        lugar = self.t / "MemoryCard.lnk"
+        with mock.patch.object(acceso, "arranque", return_value=lugar):
+            self.assertEqual((acceso.con_windows(True, "--segundo-plano", "--datos", r"C:\Mis cosas"), lugar.is_file()), (True, True))
+            self.assertIn('--segundo-plano --datos "C:\\Mis cosas"'.encode("utf-16-le"), lugar.read_bytes())
+            self.assertEqual((acceso.con_windows(False), lugar.exists(), acceso.con_windows(False)), (True, False, True))
+        with mock.patch.object(acceso, "arranque", return_value=None):
+            self.assertFalse(acceso.con_windows(True))
+        self.assertEqual(acceso.arranque().parent.name, "Startup")
 
     def test_el_python_de_la_tienda_no_usa_el_menu_inicio(self):
         self.assertEqual(sorted(acceso.carpetas()), ["escritorio", "inicio"])
@@ -838,6 +863,61 @@ class Biblioteca(ConCarpeta):
         steam.generos_de.return_value = {10: []}
         self.p.al_abrir()
         self.assertEqual(self.p.base.juego("uno")["generos"], [])
+
+    def activar(self, si=True):
+        with mock.patch.object(principal.acceso, "con_windows", return_value=True) as w:
+            self.p.ajustar(afuera=si)
+        return w.call_args.args
+
+    def test_por_fuera_viene_apagado_y_se_activa(self):
+        self.assertEqual((self.p.todo()["ajustes"]["afuera"], self.p.afuera), (False, False))
+        self.assertEqual(self.activar(), (True, "--segundo-plano", "--datos", str((self.t / "datos").resolve())))
+        self.assertEqual((self.p.todo()["ajustes"]["afuera"], self.p.afuera), (True, True))
+        self.assertEqual((self.activar(False)[0], self.p.afuera), (False, False))
+        with mock.patch.object(principal.acceso, "con_windows", return_value=False):
+            self.p.ajustar(afuera=True)
+            self.assertEqual((self.p.afuera, self.p.avisos[-1]["clase"]), (True, "sin_arranque"))
+        with self.assertRaises(servidor.Error):
+            self.p.ajustar(afuera="sí")
+
+    def test_cuenta_un_juego_abierto_por_fuera(self):
+        self.esperar(self.p.buscar)
+        self.p.base.guardar("dos", lugares=[str(self.t / "j/b/Dos/save")])
+        dos, visto = str(self.t / "j/b/Dos/Dos.exe"), []
+        reloj = iter(range(0, 10 ** 6, 5))
+
+        def rutas():
+            visto.append(self.p.jugando and self.p.jugando["id"])
+            return {99: dos} if len(visto) < 6 else {}
+        with mock.patch.object(principal, "Mirador") as m, mock.patch.object(principal.time, "sleep"), mock.patch.object(principal.time, "monotonic", lambda: next(reloj)), \
+                mock.patch.object(self.p, "abrir_ventana") as abrir, mock.patch.object(self.p, "cerrar_ventana") as cerrar:
+            m.return_value.rutas = rutas
+            self.p.mirar_afuera(m.return_value)
+        j = self.p.base.juego("dos")
+        self.assertEqual((visto[0], visto[1], j["veces"], j["total"], j["estado"], self.p.jugando), (None, "dos", 1, 15, "jugando", None))
+        self.assertFalse(abrir.called or cerrar.called)  # la ventana no se toca
+        self.assertEqual(len(self.p.base.copias("dos")), 1)
+        self.assertNotIn("sesion", [a["clase"] for a in self.p.avisos])
+
+    def test_un_juego_por_vez(self):
+        self.esperar(self.p.buscar)
+        self.assertTrue(self.p._ocupar(self.p.base.juego("uno")))
+        m = mock.Mock(rutas=lambda: {99: str(self.t / "j/b/Dos/Dos.exe")})
+        self.p.mirar_afuera(m)
+        self.assertEqual((self.p.jugando["id"], self.p.base.juego("dos")["veces"]), ("uno", 0))
+        with self.assertRaises(servidor.Error):
+            self.p.jugar("dos")
+
+    def test_le_deja_el_lugar_a_una_version_nueva(self):
+        with mock.patch.object(self.p, "al_abrir"), mock.patch.object(self.p, "abrir_ventana") as abrir:
+            self.assertEqual((self.p.mostrar(), self.p.salir, abrir.call_count), ({}, False, 1))
+            self.p.jugando = {"id": "uno"}
+            self.assertEqual((self.p.mostrar(renovar=True), self.p.salir), ({}, False))
+            self.p.jugando = None
+            with mock.patch.object(self.p, "ventana_abierta", return_value=True):
+                self.assertEqual((self.p.mostrar(renovar=True), self.p.salir), ({}, False))
+            self.assertEqual((self.p.mostrar(renovar=True), self.p.salir), ({"sale": True}, True))
+        self.p.esperar()  # termina
 
     def test_acceso_directo(self):
         for puestos in (["escritorio", "inicio"], ["inicio"]):

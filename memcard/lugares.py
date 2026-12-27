@@ -83,12 +83,13 @@ class Indice:
         self._datos = None
 
     def rutas(self, numero):
-        if self._datos is None:
+        datos = self._datos  # otro hilo puede soltarla en el medio
+        if datos is None:
             try:
-                self._datos = json.loads(gzip.decompress(self.archivo.read_bytes()))
+                datos = self._datos = json.loads(gzip.decompress(self.archivo.read_bytes()))
             except (OSError, ValueError):
                 return []
-        return self._datos.get(str(numero), [])
+        return datos.get(str(numero), [])
 
     def soltar(self):
         self._datos = None  # mientras se juega no hace falta tenerla en memoria

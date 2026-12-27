@@ -19,7 +19,7 @@ A light launcher for the PC games that don't live in a store.<br>It finds them i
 
 [![Latest version](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=version&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![MIT license](https://img.shields.io/badge/license-MIT-4b4392)](LICENSE)
 
-Free and open source. The whole program weighs 110 KB.
+Free and open source. The whole program weighs about 120 KB.
 
 English | [Español](README.es.md)
 
@@ -36,7 +36,7 @@ English | [Español](README.es.md)
 | --- | --- |
 | **Finds your games** | Choose the folder where you keep them. MemoryCard works out which program starts each one. |
 | **Dresses them up** | Cover, background, logo, description and genres come from Steam's public pages, even if you didn't get the game there. |
-| **Counts your hours** | Per day, month and year, with weekly, monthly and yearly summaries. |
+| **Counts your hours** | Per day, month and year, with weekly, monthly and yearly summaries. If you want, also for games you open without it. |
 | **Looks after your saves** | It copies them every time you close a game, and can put one back if you reinstall it. |
 | **Sorts itself** | JRPG, horror, fantasy, roguelike... Genres fill in on their own. You can change them or invent your own, and filter by them. |
 | **Gets out of the way** | The window closes while you play and comes back when you finish. |
@@ -159,7 +159,7 @@ Games
 
 It starts in English. You can switch to Spanish on the welcome screen or in Settings.
 
-**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon.
+**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon. It is the recommended way to open it.
 
 ## Privacy
 
@@ -173,7 +173,7 @@ It goes online only for this:
 | [GameTDB](https://www.gametdb.com) | GameCube and Wii covers | The code of the disc |
 | GitHub | The [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) list of where games keep their saves | Nothing |
 
-Everything it remembers is in the `datos` folder, next to the program.
+Everything it remembers is in the `datos` folder, next to the program. To count hours it looks at which programs are open, and that never leaves your computer.
 
 ## Questions
 
@@ -218,6 +218,14 @@ You can add any program with **Add a game**. Stores that already sync your saves
 </details>
 
 <details>
+<summary><b>Does it count games I open without MemoryCard?</b></summary>
+<br>
+
+Only if you turn it on, in Settings, under **Games opened elsewhere**. MemoryCard then starts with Windows and stays in the background, using about 45 MB of memory. It also copies the save when you close the game. Dolphin games only count when opened from MemoryCard.
+
+</details>
+
+<details>
 <summary><b>Can I make my own animated theme?</b></summary>
 <br>
 
@@ -229,7 +237,7 @@ Yes. The easy way is a GIF or an animated WebP, from Settings. If you can draw w
 <summary><b>How do I update it or remove it?</b></summary>
 <br>
 
-To update, extract the new version over the old one. Your library is kept. To remove it, delete the folder and the shortcuts. The save copies stay in your games folder.
+To update, extract the new version over the old one. Your library is kept. To remove it, turn off **Games opened elsewhere** if you use it, and delete the folder and the shortcuts. The save copies stay in your games folder.
 
 </details>
 

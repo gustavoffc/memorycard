@@ -19,7 +19,7 @@ Un lanzador liviano para los juegos de PC que no están en ninguna tienda.<br>Lo
 
 [![Última versión](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=versi%C3%B3n&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 o posterior](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-4b4392)](LICENSE)
 
-Gratis y de código abierto. El programa entero pesa 110 KB.
+Gratis y de código abierto. El programa entero pesa unos 120 KB.
 
 [English](README.md) | Español
 
@@ -36,7 +36,7 @@ Gratis y de código abierto. El programa entero pesa 110 KB.
 | --- | --- |
 | **Encuentra los juegos** | Se elige la carpeta donde están. MemoryCard averigua qué programa inicia cada uno. |
 | **Los viste** | Portada, fondo, logo, descripción y géneros salen de las páginas públicas de Steam, aunque el juego no venga de ahí. |
-| **Cuenta las horas** | Por día, mes y año, con resumen semanal, mensual y anual. |
+| **Cuenta las horas** | Por día, mes y año, con resumen semanal, mensual y anual. Si lo desea, también de los juegos que abre sin él. |
 | **Cuida las partidas** | Las copia cada vez que se cierra un juego, y puede devolver una si se vuelve a instalar. |
 | **Se ordena solo** | JRPG, terror, fantasía, roguelike... Los géneros se completan solos. Se pueden cambiar o inventar otros, y filtrar por ellos. |
 | **No molesta** | La ventana se cierra durante el juego y vuelve al terminar. |
@@ -159,7 +159,7 @@ Juegos
 
 Comienza en inglés. El español se elige en la bienvenida o en Ajustes.
 
-**Crear acceso directo**, en esos mismos dos lugares, pone MemoryCard en el escritorio y en el menú Inicio con su propio ícono.
+**Crear acceso directo**, en esos mismos dos lugares, pone MemoryCard en el escritorio y en el menú Inicio con su propio ícono. Es la forma recomendada de abrirlo.
 
 ## Privacidad
 
@@ -173,7 +173,7 @@ Solo se conecta a internet para esto:
 | [GameTDB](https://www.gametdb.com) | Portadas de GameCube y Wii | El código del disco |
 | GitHub | La lista de [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) con el lugar donde cada juego guarda | Nada |
 
-Todo lo que recuerda está en la carpeta `datos`, junto al programa.
+Todo lo que recuerda está en la carpeta `datos`, junto al programa. Para contar las horas mira qué programas están abiertos, y eso nunca sale de la computadora.
 
 ## Preguntas
 
@@ -218,6 +218,14 @@ Se puede agregar cualquier programa con **Agregar un juego**. Las tiendas que ya
 </details>
 
 <details>
+<summary><b>¿Cuenta los juegos que se abren sin MemoryCard?</b></summary>
+<br>
+
+Solo si se activa en Ajustes, en **Juegos abiertos por fuera**. En ese caso MemoryCard se inicia con Windows y permanece en segundo plano, con unos 45 MB de memoria. También copia la partida al cerrar el juego. Los juegos de Dolphin solo cuentan si se abren desde MemoryCard.
+
+</details>
+
+<details>
 <summary><b>¿Se puede hacer un tema animado propio?</b></summary>
 <br>
 
@@ -229,7 +237,7 @@ Sí. Lo más fácil es un GIF o un WebP animado, desde Ajustes. Quien sepa dibuj
 <summary><b>¿Cómo se actualiza o se quita?</b></summary>
 <br>
 
-Para actualizar, extraiga la versión nueva encima de la anterior. La biblioteca se conserva. Para quitarlo, elimine la carpeta y los accesos directos. Las copias de las partidas quedan en la carpeta de juegos.
+Para actualizar, extraiga la versión nueva encima de la anterior. La biblioteca se conserva. Para quitarlo, desactive **Juegos abiertos por fuera** si lo usa, y elimine la carpeta y los accesos directos. Las copias de las partidas quedan en la carpeta de juegos.
 
 </details>
 
