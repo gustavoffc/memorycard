@@ -15,6 +15,7 @@ Un lanzador liviano para los juegos de PC que no están en ninguna tienda.<br>Lo
     <img src="docs/img/download-es-light.svg" alt="Descargar para Windows" height="56">
   </picture>
 </a>
+<br><br>
 
 [![Última versión](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=versi%C3%B3n&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 o posterior](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-4b4392)](LICENSE)
 
@@ -130,6 +131,13 @@ También hay doce temas de color, cualquier color a elección, una imagen o un G
         <img src="docs/img/partidas-es-light.webp" alt="Lista de partidas con la cantidad de copias de cada juego">
       </picture>
       <br><b>Partidas con historia</b><br>Una copia nueva solo cuando algo cambió.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/img/generos-es-dark.webp">
+        <img src="docs/img/generos-es-light.webp" alt="Ventana de edición con los géneros de un juego, algunos elegidos">
+      </picture>
+      <br><b>Géneros a gusto</b><br>Los de Steam, otros o propios.
     </td>
   </tr>
 </table>

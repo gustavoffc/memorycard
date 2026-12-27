@@ -15,6 +15,7 @@ A light launcher for the PC games that don't live in a store.<br>It finds them i
     <img src="docs/img/download-en-light.svg" alt="Download for Windows" height="56">
   </picture>
 </a>
+<br><br>
 
 [![Latest version](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=version&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![MIT license](https://img.shields.io/badge/license-MIT-4b4392)](LICENSE)
 
@@ -130,6 +131,13 @@ There are also twelve color themes, any color you choose, your own picture or GI
         <img src="docs/img/partidas-en-light.webp" alt="List of saves with how many copies each game has">
       </picture>
       <br><b>Saves with a history</b><br>A new copy only when something changed.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/img/generos-en-dark.webp">
+        <img src="docs/img/generos-en-light.webp" alt="Edit window with the genres of a game, some of them selected">
+      </picture>
+      <br><b>Genres your way</b><br>The ones from Steam, others, or your own.
     </td>
   </tr>
 </table>
