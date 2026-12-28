@@ -19,7 +19,7 @@ IMAGENES = {b"\xff\xd8\xff": ".jpg", b"\x89PN": ".png", b"RIF": ".webp", b"GIF":
 
 
 def abrir(url, espera=20):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "MemoryCard/1.2"}), timeout=espera)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "MemoryCard/1.3"}), timeout=espera)
 
 
 def _json(url):

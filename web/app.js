@@ -303,7 +303,7 @@ function tapa(j, conNombre) {
 function vitrina(barra, lista) {
   const j = lista.find((x) => x.id === actual()?.id) || lista[0];
   rumbo = null;
-  return h("article.vitrina", { onwheel: rodar }, escena(j), barra, h(".tira", { "aria-label": t("biblioteca"), role: "group", onscrollend: () => { rumbo = null; } }, lista.map((x) =>
+  return h("article.vitrina", { onwheel: rodar }, escena(j), barra, h(".tira", { "aria-label": t("biblioteca"), role: "group", onscrollend: () => { rumbo = null; }, onpointerdown: agarrar, ondragstart: (e) => e.preventDefault() }, lista.map((x) =>
     boton(portada(x), () => (x.id === $(".tira [aria-current]")?.dataset.id ? ir("juego", x.id) : mostrar(x)), "", { "data-id": x.id, "aria-label": x.nombre, title: x.nombre, "aria-current": x.id === j.id ? "true" : null }))));
 }
 
@@ -314,8 +314,52 @@ function rodar(e) {
   if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
   if (!e.target.closest(".tira") && todo.scrollHeight > todo.clientHeight) return;  // ventana muy baja: la rueda sigue bajando la página
   e.preventDefault();
+  envion = 0;
   rumbo = Math.max(0, Math.min(tira.scrollWidth - tira.clientWidth, (rumbo ?? tira.scrollLeft) + e.deltaY * (e.deltaMode ? 80 : 2)));
   tira.scrollTo({ left: rumbo });
+}
+
+/** Con el botón apretado la tira se arrastra y al soltarla sigue un poco. Si casi no se movió, es un clic en la portada. */
+let envion = 0;
+function agarrar(e) {
+  const tira = e.currentTarget, x0 = e.clientX, desde = tira.scrollLeft;
+  envion = 0;
+  if (e.button || e.pointerType !== "mouse" || (e.target === tira && e.offsetY >= tira.clientHeight)) return;  // la barrita y el dedo ya andan solos
+  let pasos = null;
+  const mover = (m) => {
+    if (!pasos && Math.abs(m.clientX - x0) < 6) return;
+    if (!pasos) { pasos = []; rumbo = null; tira.setPointerCapture(m.pointerId); tira.classList.add("agarrada"); }
+    pasos = [...pasos.filter((p) => m.timeStamp - p.t < 90), { t: m.timeStamp, x: m.clientX }];
+    tira.scrollTo({ left: desde + x0 - m.clientX, behavior: "instant" });
+  };
+  const soltar = (s) => {
+    tira.removeEventListener("pointermove", mover);
+    for (const que of ["pointerup", "pointercancel"]) removeEventListener(que, soltar);
+    if (!pasos) return;
+    tira.classList.remove("agarrada");
+    const frenar = (c) => { c.stopPropagation(); c.preventDefault(); };  // arrastrar no elige una portada
+    tira.addEventListener("click", frenar, { capture: true, once: true });
+    setTimeout(() => tira.removeEventListener("click", frenar, { capture: true }));
+    const ultimos = pasos.filter((p) => s.timeStamp - p.t < 90), a = ultimos[0], b = ultimos.at(-1);
+    if (ultimos.length > 1 && b.t > a.t && !matchMedia("(prefers-reduced-motion: reduce)").matches) seguir(tira, (a.x - b.x) / (b.t - a.t));
+  };
+  tira.addEventListener("pointermove", mover);
+  for (const que of ["pointerup", "pointercancel"]) addEventListener(que, soltar);
+}
+
+/** El envión que le queda a la tira al soltarla: frena de a poco. */
+function seguir(tira, velocidad) {
+  let lugar = tira.scrollLeft, antes = performance.now();
+  envion = velocidad;
+  requestAnimationFrame(function paso(ahora) {
+    if (Math.abs(envion) < .03 || !tira.isConnected) return;
+    const ms = Math.max(0, ahora - antes);
+    antes = ahora;
+    lugar += envion * ms;
+    envion *= Math.exp(-ms / 260);
+    tira.scrollTo({ left: lugar, behavior: "instant" });
+    requestAnimationFrame(paso);
+  });
 }
 
 function escena(j) {
@@ -328,6 +372,7 @@ function escena(j) {
 /** Cambia el juego de la vitrina sin rehacer la tira: si no, pierde el lugar y parpadea. */
 function mostrar(j) {
   elegido = j.id;
+  envion = 0;
   $(".escena").replaceWith(escena(j));
   for (const b of document.querySelectorAll(".tira button")) if (b.dataset.id === j.id) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   acomodar();
