@@ -1,6 +1,7 @@
 """Une las partes: la ventana, la biblioteca, el contador y las copias."""
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -445,9 +446,10 @@ class Programa:
     def mirar_partidas(self, solo=None):
         """Dónde guarda cada juego y si se puede leer desde esta compu."""
         carpetas = lugares.carpetas_de_windows()
+        nombres = functools.cache(lambda: lugares.por_nombre(carpetas))
         for j in self.base.juegos():
             if solo in (None, j["id"]) and not j["oculto"]:
-                hallados = lugares.lugares(j, self.indice, carpetas)
+                hallados = lugares.lugares(j, self.indice, carpetas, nombres)
                 nube = any(ruta.stat().st_file_attributes & 0x401000 for p in hallados for _, ruta in lugares.archivos(p))
                 self.partidas[j["id"]] = {"estado": "nube" if nube else "bien" if hallados else "no_se", "lugares": [str(p) for p in hallados]}
         self.indice.soltar()

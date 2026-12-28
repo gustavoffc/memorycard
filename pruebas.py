@@ -663,6 +663,14 @@ class Biblioteca(ConCarpeta):
         self.esperar(self.p.copiar, id="dos")
         self.assertEqual((self.p.avisos[-1]["como"], (self.t / "j").exists()), ("sin_carpeta", False))
 
+    def test_las_carpetas_de_windows_se_leen_una_vez_para_todos_los_juegos(self):
+        self.esperar(self.p.buscar)
+        with mock.patch.object(lugares.glob, "glob", wraps=lugares.glob.glob) as leer:
+            self.p.mirar_partidas()
+        pedidas = [c.args[0] for c in leer.call_args_list]
+        self.assertTrue(pedidas)
+        self.assertEqual(sorted(pedidas), sorted(set(pedidas)))
+
     def test_copiar_todas(self):
         self.esperar(self.p.buscar)
         self.p.base.guardar("dos", lugares=[str(self.t / "j/b/Dos/save")])

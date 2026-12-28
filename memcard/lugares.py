@@ -144,16 +144,21 @@ def simbolizar(ruta, base, carpetas):
     return ruta
 
 
-def _por_nombre(juego, carpetas):
-    tronco = re.sub(r"([_ -](steam|win64|shipping|game))+$", "", Path(juego["programa"] or "").stem, flags=re.I)
-    claves = {plano(x) for x in (juego["nombre"], Path(juego["carpeta"] or "").name, tronco)}
-    claves = {c for c in claves if len(c) >= 5}
+def por_nombre(carpetas):
+    """{nombre sin adornos: carpetas que se llaman así}, de los lugares donde los juegos suelen guardar."""
     raices = [carpetas["<winLocalAppData>"], carpetas["<winAppData>"], carpetas["<winLocalAppDataLow>"], carpetas["<winDocuments>"],
               os.path.join(carpetas["<winDocuments>"], "My Games"), os.path.join(carpetas["<home>"], "Saved Games")]
+    salida = {}
     for raiz in raices:
         for hijo in glob.glob(os.path.join(glob.escape(raiz), "*", "")) + glob.glob(os.path.join(glob.escape(raiz), "*", "*", "")):
-            if plano(os.path.basename(hijo.rstrip("\\/"))) in claves:
-                yield Path(hijo)
+            salida.setdefault(plano(os.path.basename(hijo.rstrip("\\/"))), []).append(Path(hijo))
+    return salida
+
+
+def _por_nombre(juego, nombres):
+    tronco = re.sub(r"([_ -](steam|win64|shipping|game))+$", "", Path(juego["programa"] or "").stem, flags=re.I)
+    claves = {plano(x) for x in (juego["nombre"], Path(juego["carpeta"] or "").name, tronco)}
+    return [p for c in claves if len(c) >= 5 for p in nombres.get(c, [])]
 
 
 def _sin_repetir(rutas):
@@ -165,7 +170,8 @@ def _sin_repetir(rutas):
     return salida
 
 
-def lugares(juego, indice, carpetas=None):
+def lugares(juego, indice, carpetas=None, nombres=None):
+    """`nombres` da lo mismo que por_nombre: quien mira muchos juegos lo pasa para leer esas carpetas una sola vez."""
     carpetas = carpetas or carpetas_de_windows()
     base = juego["carpeta"] or ""
     if juego["lugares"]:
@@ -181,7 +187,7 @@ def lugares(juego, indice, carpetas=None):
         rutas.append(f"<winLocalAppDataLow>/{empresa}/{producto}")
     halladas = [p for r in rutas for p in concretar(r, base, carpetas)]
     if not any(tiene_partida(p) for p in halladas):
-        halladas += _por_nombre(juego, carpetas)
+        halladas += _por_nombre(juego, nombres() if nombres else por_nombre(carpetas))
     return _sin_repetir(p for p in halladas if tiene_partida(p))
 
 
