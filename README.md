@@ -159,7 +159,7 @@ Games
 
 It starts in English. You can switch to Spanish on the welcome screen or in Settings.
 
-**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon. It is the recommended way to open it.
+**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon. It is the recommended way to open it. To have it open by itself when the PC is turned on, use **Open with Windows** in Settings.
 
 ## Privacy
 
@@ -171,7 +171,7 @@ It goes online only for this:
 | --- | --- | --- |
 | Steam | Cover, description and genres | The name or number of the game |
 | [GameTDB](https://www.gametdb.com) | GameCube and Wii covers | The code of the disc |
-| GitHub | The [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) list of where games keep their saves | Nothing |
+| GitHub | The [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) list of where games keep their saves, and new versions of MemoryCard | Nothing |
 
 Everything it remembers is in the `datos` folder, next to the program. To count hours it looks at which programs are open, and that never leaves your computer.
 
@@ -237,7 +237,9 @@ Yes. The easy way is a GIF or an animated WebP, from Settings. If you can draw w
 <summary><b>How do I update it or remove it?</b></summary>
 <br>
 
-To update, extract the new version over the old one. Your library is kept. To remove it, turn off **Games opened elsewhere** if you use it, and delete the folder and the shortcuts. The save copies stay in your games folder.
+It updates itself. When there is a new version here, it downloads it, checks it and installs it the next time you open MemoryCard. Your library is kept. You can turn this off, or install a version right away, in Settings, under **Updates**. Versions before 1.4 don't have this yet: extract the new one over the old one, just this once.
+
+To remove it, turn off **Open with Windows** and **Games opened elsewhere** if you use them, and delete the folder and the shortcuts. The save copies stay in your games folder.
 
 </details>
 
@@ -252,6 +254,8 @@ git clone https://github.com/gustavoffc/memorycard.git
 cd memorycard
 python pruebas.py
 ```
+
+A folder made with `git clone` doesn't update itself, so your own changes are never replaced. Use `git pull`.
 
 | Folder | What's inside |
 | --- | --- |

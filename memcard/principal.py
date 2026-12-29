@@ -2,6 +2,7 @@
 
 import argparse
 import functools
+import http.client
 import json
 import os
 import re
@@ -18,7 +19,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import acceso, buscar, copias, estadisticas, generos, jugar, lugares, papelera, poner, servidor, steam
+from . import VERSION, acceso, actualizar, buscar, copias, estadisticas, generos, jugar, lugares, papelera, poner, servidor, steam
 from .base import Base
 from .procesos import Mirador, al_frente, cerrar_ventanas
 from .servidor import Error
@@ -27,14 +28,15 @@ AQUI = Path(__file__).resolve().parent.parent
 CADA = 2           # segundos entre una mirada y otra mientras se juega
 ANOTAR = 60        # cada cuánto se guarda lo contado
 VIGILAR = 5        # cada cuánto se mira si hay un juego abierto por fuera
+CADA_VERSION = 4 * 3600  # cada cuánto se busca una versión nueva, además de al abrir
 ESTADOS = (None, "jugando", "pendiente", "pausado", "terminado", "abandonado")
 AJUSTES = {"idioma": ("es", "en"), "tema": ("sistema", "claro", "oscuro"), "orden": ("nombre", "ultima", "horas"),
            "vista": ("lista", "mural", "vitrina"), "tono": range(360),
-           "animar": ("siempre", "frente", "nunca"), "cuadros": ("ahorro", "normal", "alta"), "afuera": (False, True),
+           "animar": ("siempre", "frente", "nunca"), "cuadros": ("ahorro", "normal", "alta"), "afuera": (False, True), "inicio": (False, True), "actualizar": (False, True),
            "color": ("juego", "fondo", "propio", "torii", "luna", "ciudad", "reino", "grafito", "medianoche", "oceano", "hielo", "bosque", "retro", "oro", "lava", "atardecer", "sakura", "neon", "uva")}
 FONDO_MAX = 40     # megas
 PERFIL = "https://github.com/gustavoffc"
-CONTACTO = {"github": PERFIL, "reporte": PERFIL + "/memorycard/issues"}
+CONTACTO = {"github": PERFIL, "reporte": PERFIL + "/memorycard/issues", "novedades": PERFIL + "/memorycard/releases"}
 
 
 def buscar_edge():
@@ -82,13 +84,22 @@ class Programa:
         self.segunda_falta = False  # ya se avisó que la segunda carpeta no está
         self.afuera = bool(self.base.ajuste("afuera"))  # contar también los juegos que se abren sin MemoryCard
         self.salir = False     # le deja el lugar a una versión más nueva
+        self.relanzar = None   # con qué opciones se abre de nuevo al salir
+        self.version_lista, self.buscado = None, float("-inf")  # la que ya se bajó, y cuándo se buscó por última vez
+        self._version = threading.Lock()
+        antes = self.base.ajuste("version")
+        if antes != VERSION:
+            self.base.ajustar("version", VERSION)
+            if antes:
+                self.avisar("actualizado", version=VERSION)
         self._turno, self._lugar = threading.Lock(), threading.Lock()
         self.consultas = {"todo": self.todo, "estado": self.estado, "steam": self.buscar_en_steam, "copias": self.ver_copias, "destino": self.ver_destino, "borrado": self.ver_borrado,
                           "estadisticas": self.ver_estadisticas, "resumen": self.ver_resumen, "historia": self.ver_historia}
         self.acciones = {"buscar": self.buscar, "jugar": self.jugar, "copiar": self.copiar, "juego": self.cambiar, "ajustes": self.ajustar,
                          "carpeta": self.elegir_carpeta, "programa": self.elegir_programa, "imagen": self.elegir_imagen, "lugar": self.elegir_lugar,
                          "poner": self.poner, "deshacer": self.deshacer, "borrar": self.borrar, "limpiar": self.limpiar, "segunda": self.elegir_segunda, "abrir": self.abrir, "agregar": self.agregar, "fondo": self.elegir_fondo,
-                         "bienvenida": self.recibir, "contacto": self.contactar, "acceso": self.crear_acceso}
+                         "bienvenida": self.recibir, "contacto": self.contactar, "acceso": self.crear_acceso,
+                         "version": self.buscar_version, "reiniciar": self.reiniciar}
 
     # lo que se muestra
 
@@ -105,12 +116,12 @@ class Programa:
         return self.base.ajuste("idioma") or "en"
 
     def _ajustes(self):
-        a = {"idioma": self._idioma(), "tema": "sistema", "orden": "nombre", "vista": "lista", "color": "juego", "tono": 275, "animar": "frente", "cuadros": "normal", "afuera": False,
+        a = {"idioma": self._idioma(), "tema": "sistema", "orden": "nombre", "vista": "lista", "color": "juego", "tono": 275, "animar": "frente", "cuadros": "normal", "afuera": False, "inicio": False, "actualizar": True,
              **{c: v for c in AJUSTES if (v := self.base.ajuste(c)) is not None}}
         personales = self.personales()
         if a["color"] not in (*AJUSTES["color"], *personales):
             a["color"] = "juego"  # se borró ese tema
-        return {**a, "bienvenida": not self.base.ajuste("recibido"), "personales": personales, "fondo": self.base.ajuste("fondo"), "carpeta": self.base.ajuste("carpeta"), "destino": str(self.destino() or ""),
+        return {**a, "version": VERSION, "version_lista": self.version_lista, "de_git": actualizar.de_git(), "bienvenida": not self.base.ajuste("recibido"), "personales": personales, "fondo": self.base.ajuste("fondo"), "carpeta": self.base.ajuste("carpeta"), "destino": str(self.destino() or ""),
                 "segunda": (segunda := self.base.ajuste("segunda")), "segunda_esta": bool(segunda) and os.path.isdir(segunda)}
 
     def estado(self, desde="0"):
@@ -286,7 +297,7 @@ class Programa:
                 self.base.guardar(j["id"], generos=hallados[j["steam"]])
 
     def al_abrir(self):
-        if self.afuera and (lugar := acceso.arranque()) and lugar.is_file():
+        if self._con_windows() and (lugar := acceso.arranque()) and lugar.is_file():
             acceso.con_windows(True, *self._al_arrancar())  # por si la carpeta del programa cambió de lugar
         self.mirar_partidas()
         self._poner_generos()
@@ -387,13 +398,83 @@ class Programa:
                 raise Error("dato_invalido", campo=c)
             self.base.ajustar(c, v)
         if "afuera" in cambios:
-            self.afuera = bool(cambios["afuera"])
-            if not acceso.con_windows(self.afuera, *self._al_arrancar()) and self.afuera:
+            self.afuera = cambios["afuera"]
+        if "afuera" in cambios or "inicio" in cambios:
+            pudo = acceso.con_windows(si := self._con_windows(), *self._al_arrancar())
+            if si and not pudo:
                 self.avisar("sin_arranque")
+            elif si and acceso.frenado():
+                self.avisar("arranque_frenado")
+        if "actualizar" in cambios:
+            self.buscado = float("-inf")
+            if not cambios["actualizar"]:
+                actualizar.descartar()
+                self.version_lista = None
         return {}
 
+    def _con_windows(self):
+        return self.afuera or self.base.ajuste("inicio", False)
+
     def _al_arrancar(self):
-        return ["--segundo-plano", *([] if self.datos.resolve() == AQUI / "datos" else ["--datos", str(self.datos.resolve())])]
+        """Con «Abrir con Windows» se ve la ventana. Si solo hay que contar los juegos abiertos por fuera, no."""
+        return self._opciones(*([] if self.base.ajuste("inicio") else ["--segundo-plano"]))
+
+    def _opciones(self, *mas):
+        return [*mas, *([] if self.datos.resolve() == AQUI / "datos" else ["--datos", str(self.datos.resolve())])]
+
+    # versiones nuevas
+
+    def buscar_version(self):
+        """La baja y la deja lista. La instala main() la próxima vez que se abre el programa."""
+        if actualizar.de_git():
+            raise Error("version_git")
+        with self._version:
+            try:
+                hallada = actualizar.buscar(steam.abrir)
+                if hallada and hallada[0].removeprefix("v") != self.version_lista:
+                    self.version_lista = actualizar.preparar(*hallada, steam.abrir)
+            except actualizar.Mala as e:
+                traceback.print_exc()
+                raise Error("version_mala") from e
+            except actualizar.SinLugar as e:
+                raise Error("version_carpeta") from e
+            except (OSError, http.client.HTTPException) as e:
+                raise Error("version_red") from e
+        return {"lista": self.version_lista}
+
+    def _buscar_sola(self):
+        antes = self.version_lista
+        try:
+            lista = self.buscar_version()["lista"]
+        except Error:
+            return  # sin internet o a medio publicar: se busca otra vez más tarde
+        if not self.base.ajuste("actualizar", True):  # se apagó mientras bajaba
+            actualizar.descartar()
+            self.version_lista = None
+        elif lista != antes:
+            self.avisar("version_lista", version=lista)
+
+    def mirar_version(self):
+        """En segundo plano el programa puede pasar semanas sin cerrarse: si nadie lo está usando, se reinicia solo para instalarla."""
+        if self.version_lista:
+            if self.afuera and not (self.ventana_abierta() or self.jugando or self.tarea) and buscar_edge():
+                self._reabrir("--segundo-plano")
+        elif self.base.ajuste("actualizar", True) and not self.jugando and not actualizar.de_git() and time.monotonic() - self.buscado > CADA_VERSION:
+            self.buscado = time.monotonic()
+            threading.Thread(target=self._buscar_sola, daemon=True).start()
+
+    def reiniciar(self):
+        if not self.version_lista:
+            raise Error("dato_invalido", campo="version")
+        if self.jugando or self.tarea:
+            raise Error("jugando" if self.jugando else "ocupado")
+        self._reabrir()
+        self.cerrar_ventana()
+        return {}
+
+    def _reabrir(self, *mas):
+        self.relanzar = self._opciones(*mas)
+        self.salir = True
 
     def recibir(self):
         """La bienvenida ya se vio: no aparece más."""
@@ -687,6 +768,8 @@ class Programa:
             if abierta and not self.ventana_abierta() and not self.tarea:
                 self.indice.soltar()
             abierta = self.ventana_abierta()
+            if self.con_ventana:
+                self.mirar_version()
             if self.afuera and not self.jugando:
                 self.mirar_afuera(mirador)
 
@@ -755,6 +838,8 @@ class Programa:
 
     def mostrar(self, renovar=False):
         """Lo pide quien abre el programa otra vez. Si llegó una versión nueva y acá no hay nada en curso, le deja el lugar."""
+        if self.salir:
+            return {"sale": True}
         if not self.ventana_abierta():
             if renovar and not self.jugando and not self.tarea:
                 self.salir = True
@@ -810,7 +895,18 @@ def main():
     abierto = datos / "abierto.json"
     if not o.sin_ventana and _ya_abierto(abierto, o.segundo_plano):
         return
+    sin_instalar = False
+    if not o.sin_ventana and actualizar.lista():
+        try:
+            actualizar.instalar()
+            return actualizar.abrir_de_nuevo(*sys.argv[1:])
+        except (OSError, actualizar.Mala):
+            traceback.print_exc()
+            sin_instalar = True
     programa = Programa(datos, not o.sin_ventana)
+    if sin_instalar:  # sigue con la versión de siempre, y no insiste enseguida
+        programa.avisar("no_actualizo")
+        programa.buscado = time.monotonic()
     if o.segundo_plano and not programa.afuera:  # quedó el acceso directo, pero ya se desactivó
         return programa.base.cerrar()
     programa.acciones["mostrar"] = programa.mostrar
@@ -832,3 +928,10 @@ def main():
         abierto.unlink(missing_ok=True)
         s.shutdown()
         programa.base.cerrar()
+    if programa.relanzar is not None:
+        if programa.ventana:
+            try:
+                programa.ventana.wait(10)  # si la vieja no terminó de cerrarse, la nueva se cierra con ella
+            except subprocess.TimeoutExpired:
+                pass
+        actualizar.abrir_de_nuevo(*programa.relanzar)

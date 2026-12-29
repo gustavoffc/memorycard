@@ -1,6 +1,8 @@
 """Pruebas. Usan carpetas inventadas: nunca tocan partidas ni juegos de verdad.   python pruebas.py"""
 
+import hashlib
 import http.client
+import io
 import json
 import os
 import subprocess
@@ -15,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from memcard import acceso, buscar, copias, estadisticas, generos, jugar, lugares, poner, principal, procesos, servidor, steam
+from memcard import VERSION, acceso, actualizar, buscar, copias, estadisticas, generos, jugar, lugares, poner, principal, procesos, servidor, steam
 from memcard.base import Base
 
 
@@ -597,6 +599,13 @@ class Acceso(ConCarpeta):
             self.assertFalse(acceso.con_windows(True))
         self.assertEqual(acceso.arranque().parent.name, "Startup")
 
+    def test_respeta_si_windows_lo_deshabilito(self):
+        for dice, frenado in ((b"\x02" + bytes(11), False), (b"\x03" + bytes(11), True), (b"", False)):
+            with mock.patch.object(acceso.winreg, "OpenKey"), mock.patch.object(acceso.winreg, "QueryValueEx", return_value=(dice, 3)):
+                self.assertEqual(acceso.frenado(), frenado, dice)
+        with mock.patch.object(acceso.winreg, "OpenKey", side_effect=FileNotFoundError):
+            self.assertFalse(acceso.frenado())
+
     def test_el_python_de_la_tienda_no_usa_el_menu_inicio(self):
         self.assertEqual(sorted(acceso.carpetas()), ["escritorio", "inicio"])
         with mock.patch.object(acceso.sys, "executable", r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\Python\python.exe"):
@@ -611,6 +620,168 @@ class Acceso(ConCarpeta):
         datos = (acceso.AQUI / "web/icono.ico").read_bytes()
         n = int.from_bytes(datos[4:6], "little")
         self.assertEqual([datos[6 + 16 * k] or 256 for k in range(n)], [16, 20, 24, 32, 40, 48, 64, 128, 256])
+
+
+class Actualizar(ConCarpeta):
+    """Una instalación inventada y un GitHub inventado: nunca toca el programa de verdad."""
+
+    def setUp(self):
+        super().setUp()
+        for quien, que in ((actualizar, "AQUI"), (principal, "AQUI")):
+            p = mock.patch.object(quien, que, self.t)
+            p.start()
+            self.addCleanup(p.stop)
+        self.viejo = {"MemoryCard.pyw": b"viejo", "LICENSE": b"igual", "memcard/__init__.py": f'VERSION = "{VERSION}"'.encode(), "memcard/principal.py": b"a = 1", "web/index.html": b"<p>viejo"}
+        for ruta, datos in {**self.viejo, "datos/memory-card.db": b"mis horas", "web/temas/mio.js": b"propio"}.items():
+            self.crear(ruta, datos)
+        self.nuevo = {**self.viejo, "MemoryCard.pyw": b"nuevo = 1", "memcard/__init__.py": b'"""x"""\nVERSION = "9.1"  # nota', "memcard/principal.py": b"a = 2", "memcard/mas/otro.py": b"b = 1", "web/index.html": b"<p>nuevo"}
+
+    def zip(self, archivos=None, afuera="MemoryCard/"):
+        m = io.BytesIO()
+        with zipfile.ZipFile(m, "w") as z:
+            z.mkdir("MemoryCard")
+            for ruta, datos in (self.nuevo if archivos is None else archivos).items():
+                z.writestr(afuera + ruta, datos)
+        return m.getvalue()
+
+    def github(self, datos, etiqueta="v9.1", **cambios):
+        ficha = {"tag_name": etiqueta, "assets": [{"name": "otro.txt", "digest": None}, {"name": "MemoryCard.zip", "digest": "sha256:" + hashlib.sha256(datos).hexdigest()}], **cambios}
+        self.pedido = []
+
+        def abrir(url, espera=20):
+            self.pedido.append(url)
+            return io.BytesIO(json.dumps(ficha).encode() if url == actualizar.ULTIMA else datos)
+        return abrir
+
+    def preparar(self, datos, etiqueta="v9.1"):
+        abrir = self.github(datos, etiqueta)
+        return actualizar.preparar(*actualizar.buscar(abrir), abrir)
+
+    def ahora(self):
+        return {r: (self.t / r).read_bytes() if (self.t / r).is_file() else None for r in {**self.viejo, **self.nuevo}}
+
+    def test_la_version_del_programa_se_entiende(self):
+        self.assertRegex(VERSION, r"^\d+(\.\d+)+$")
+        with mock.patch.object(actualizar, "VERSION", "1.4"):
+            for otra, si in (("1.4", False), ("1.4.0", False), ("1.3.1", False), ("1.4.1", True), ("1.10", True), ("2", True)):
+                self.assertEqual(actualizar.mas_nueva(otra), si, otra)
+
+    def test_baja_revisa_e_instala(self):
+        self.assertEqual((self.preparar(self.zip()), actualizar.lista()), ("9.1", "9.1"))
+        self.assertEqual(self.pedido, [actualizar.ULTIMA, "https://github.com/gustavoffc/memorycard/releases/download/v9.1/MemoryCard.zip"])
+        self.assertEqual({r: self.ahora()[r] for r in self.viejo}, self.viejo)  # hasta instalar no cambia nada
+        actualizar.instalar()
+        self.assertEqual(self.ahora(), self.nuevo)
+        self.assertEqual(((self.t / "datos/memory-card.db").read_bytes(), (self.t / "web/temas/mio.js").read_bytes()), (b"mis horas", b"propio"))
+        with zipfile.ZipFile(self.t / "actualizacion/anterior.zip") as z:
+            self.assertEqual({r: z.read(r) for r in z.namelist()}, {r: d for r, d in self.viejo.items() if d != self.nuevo[r]})
+        self.assertEqual(sorted(a.name for a in (self.t / "actualizacion").iterdir()), ["anterior.zip", "turno"])
+        self.assertEqual(list(self.t.rglob("*.a-medias")), [])
+        actualizar.instalar()  # el segundo de un doble clic de más no encuentra nada que hacer
+        self.assertEqual(self.ahora(), self.nuevo)
+
+    def test_no_baja_lo_que_ya_tiene(self):
+        for etiqueta in ("v" + VERSION, "v0.1"):
+            self.assertIsNone(actualizar.buscar(self.github(b"", etiqueta)))
+        self.assertEqual(len(self.pedido), 1)
+
+    def test_rechaza_lo_que_no_esta_bien(self):
+        sin = lambda que: {r: d for r, d in self.nuevo.items() if r != que}
+        malos = {"no es un zip": b"hola", "cortado": self.zip()[:-40], "otra carpeta": self.zip(afuera="Otra/"), "sin programa": self.zip(sin("memcard/principal.py")), "sin version": self.zip(sin("memcard/__init__.py")),
+                 "otra version": self.zip({**self.nuevo, "memcard/__init__.py": b'VERSION = "9.2"'}), "no compila": self.zip({**self.nuevo, "memcard/principal.py": b"def ("}), "bytes nulos": self.zip({**self.nuevo, "memcard/principal.py": b"\0"})}
+        malos |= {r: self.zip({**self.nuevo, r: b"x"}) for r in ("../afuera.txt", "web/../../afuera.txt", "datos/memory-card.db", "Datos/x", "datos./x", "actualizacion/nueva.zip", "C:/afuera.txt", "web\\..\\x", "/afuera.txt", "web/x:y")}
+        for que, datos in malos.items():
+            with self.subTest(que), self.assertRaises(actualizar.Mala):
+                self.preparar(datos)
+        with mock.patch.object(actualizar, "MAXIMO", 5), self.assertRaises(actualizar.Mala):
+            actualizar._leer(self.zip())
+        abrir = self.github(self.zip())
+        with self.assertRaises(actualizar.Mala):
+            actualizar.preparar("v9.1", "0" * 64, abrir)
+        for ficha in ({"tag_name": None}, {"tag_name": "v9.1-beta"}, {"tag_name": "../../x"}, {"assets": []}, {"assets": None}, {"assets": [{"name": "MemoryCard.zip", "digest": None}]}, {"assets": [{"name": "MemoryCard.zip"}]}):
+            with self.subTest(ficha), self.assertRaises(actualizar.Mala):
+                actualizar.buscar(self.github(b"", **ficha) if "tag_name" not in ficha else self.github(b"", ficha["tag_name"]))
+        self.assertEqual((actualizar.lista(), (self.t / "actualizacion").exists()), (None, False))
+
+    def fallar_en(self, cual, veces=99):
+        de_verdad, quedan = os.replace, [veces]
+
+        def cambiar(de, a):
+            if Path(a) == self.t / cual and quedan[0]:
+                quedan[0] -= 1
+                raise PermissionError(13, "en uso")
+            return de_verdad(de, a)
+        return mock.patch.object(actualizar.os, "replace", cambiar)
+
+    def test_si_un_archivo_no_se_puede_cambiar_vuelve_todo(self):
+        self.preparar(self.zip())
+        with mock.patch.object(actualizar.time, "sleep"), self.fallar_en("web/index.html"), self.assertRaises(PermissionError):
+            actualizar.instalar()
+        self.assertEqual(self.ahora(), {**self.viejo, "memcard/mas/otro.py": None})
+        self.assertEqual((actualizar.lista(), actualizar.terminar(), list(self.t.rglob("*.a-medias"))), (None, False, []))
+        self.preparar(self.zip())
+        with mock.patch.object(actualizar.time, "sleep") as espera, self.fallar_en("web/index.html", 2):  # solo estaba ocupado un instante
+            actualizar.instalar()
+        self.assertEqual((self.ahora(), espera.call_count), (self.nuevo, 2))
+
+    def test_termina_lo_que_se_corto_por_la_mitad(self):
+        class SeCortoLaLuz(BaseException):
+            pass
+        for hechos in range(5):
+            with self.subTest(hechos):
+                for ruta, datos in {**self.viejo, "memcard/mas/otro.py": None}.items():
+                    self.crear(ruta, datos) if datos else (self.t / ruta).unlink(missing_ok=True)
+                self.preparar(self.zip())
+                de_verdad, van = actualizar._escribir, []
+
+                def escribir(ruta, datos):
+                    if ruta.parent.name != "actualizacion":
+                        if len(van) == hechos:
+                            raise SeCortoLaLuz
+                        van.append(ruta)
+                    de_verdad(ruta, datos)
+                with mock.patch.object(actualizar, "_escribir", escribir), self.assertRaises(SeCortoLaLuz):
+                    actualizar.instalar()
+                self.assertNotEqual(self.ahora(), self.nuevo)
+                if hechos == 2:  # al retomarla tampoco se puede: vuelve igual a lo de antes, no a una mezcla
+                    with mock.patch.object(actualizar.time, "sleep"), self.fallar_en("web/index.html"):
+                        self.assertTrue(actualizar.terminar())
+                    self.assertEqual(self.ahora(), {**self.viejo, "memcard/mas/otro.py": None})
+                else:
+                    self.assertTrue(actualizar.terminar())
+                    self.assertEqual(self.ahora(), self.nuevo)
+                self.assertFalse(actualizar.terminar())
+
+    def test_sin_el_archivo_no_reinicia_para_siempre(self):
+        self.crear("actualizacion/sin-terminar.json", b"[]")
+        self.assertFalse(actualizar.terminar())
+
+    def test_no_pisa_una_carpeta_de_git(self):
+        self.preparar(self.zip())
+        self.crear(".git/HEAD")
+        self.assertIsNone(actualizar.lista())
+
+    def test_no_se_puede_escribir_en_la_carpeta(self):
+        with mock.patch.object(actualizar, "_escribir", side_effect=PermissionError), self.assertRaises(actualizar.SinLugar):
+            self.preparar(self.zip())
+
+    def main(self, *opciones):
+        with mock.patch.object(principal.sys, "argv", ["x", "--datos", str(self.t / "datos"), *opciones]), mock.patch.object(actualizar.subprocess, "Popen") as abrir, \
+                mock.patch.object(principal, "Programa", side_effect=InterruptedError), mock.patch.object(principal.traceback, "print_exc"):
+            try:
+                principal.main()
+            except InterruptedError:
+                return "siguió"
+        return abrir.call_args.args[0][1:]
+
+    def test_se_instala_al_abrir(self):
+        (self.t / "datos/memory-card.db").unlink()
+        self.assertEqual(self.main(), "siguió")
+        self.preparar(self.zip())
+        self.assertEqual(self.main("--sin-ventana"), "siguió")
+        self.assertEqual(self.ahora()["MemoryCard.pyw"], b"viejo")
+        self.assertEqual(self.main("--segundo-plano"), [str(self.t / "MemoryCard.pyw"), "--datos", str(self.t / "datos"), "--segundo-plano"])
+        self.assertEqual(self.ahora(), self.nuevo)
 
 
 class Biblioteca(ConCarpeta):
@@ -887,6 +1058,115 @@ class Biblioteca(ConCarpeta):
             self.assertEqual((self.p.afuera, self.p.avisos[-1]["clase"]), (True, "sin_arranque"))
         with self.assertRaises(servidor.Error):
             self.p.ajustar(afuera="sí")
+
+    def test_abrir_con_windows(self):
+        datos = ("--datos", str((self.t / "datos").resolve()))
+        self.assertFalse(self.p.todo()["ajustes"]["inicio"])
+        with mock.patch.object(principal.acceso, "con_windows", return_value=True) as w, mock.patch.object(principal.acceso, "frenado", return_value=False) as frenado:
+            pasos = (({"inicio": True}, (True, *datos)), ({"afuera": True}, (True, *datos)), ({"inicio": False}, (True, "--segundo-plano", *datos)), ({"afuera": False}, (False, "--segundo-plano", *datos)))
+            for cambio, queda in pasos:  # con las dos opciones se ve la ventana; sin ninguna, no arranca
+                self.p.ajustar(**cambio)
+                self.assertEqual(w.call_args.args, queda, cambio)
+            self.p.ajustar(tema="claro")
+            self.assertEqual((w.call_count, self.p.avisos), (4, []))
+            frenado.return_value = True
+            self.p.ajustar(inicio=True)
+            self.assertEqual(self.p.avisos[-1]["clase"], "arranque_frenado")
+            with mock.patch.object(principal.acceso, "arranque", return_value=self.crear("MemoryCard.lnk")), mock.patch.object(self.p, "mirar_partidas"):
+                self.p.al_abrir()  # el acceso directo sigue al programa si cambia de carpeta
+            self.assertEqual((w.call_count, w.call_args.args), (6, (True, *datos)))
+
+    def con_version(self, **k):
+        """GitHub tiene la 9.1."""
+        for quien, que, valor in ((actualizar, "de_git", {"return_value": False}), (actualizar, "buscar", {"return_value": ("v9.1", "h")}), (actualizar, "preparar", {"return_value": "9.1"}), (actualizar, "descartar", {})):
+            p = mock.patch.object(quien, que, **{**valor, **k.get(que, {})})
+            setattr(self, que, p.start())
+            self.addCleanup(p.stop)
+
+    def test_buscar_una_version(self):
+        self.con_version()
+        a = self.p.todo()["ajustes"]
+        self.assertEqual((a["actualizar"], a["version"], a["version_lista"]), (True, VERSION, None))
+        self.assertEqual((self.p.buscar_version(), self.p.buscar_version(), self.preparar.call_count), ({"lista": "9.1"}, {"lista": "9.1"}, 1))
+        self.assertEqual(self.p.todo()["ajustes"]["version_lista"], "9.1")
+        self.p.ajustar(actualizar=False)  # apagarlo también descarta la que estaba esperando
+        self.assertEqual((self.descartar.call_count, self.p.todo()["ajustes"]["version_lista"], self.p.todo()["ajustes"]["actualizar"]), (1, None, False))
+        self.buscar.return_value = None
+        self.assertEqual(self.p.buscar_version(), {"lista": None})
+
+    def test_dice_por_que_no_pudo_buscar(self):
+        self.con_version()
+        with mock.patch.object(principal.traceback, "print_exc"):
+            for falla, clase in ((OSError(), "version_red"), (http.client.IncompleteRead(b""), "version_red"), (actualizar.Mala(), "version_mala"), (actualizar.SinLugar(), "version_carpeta")):
+                self.preparar.side_effect = falla
+                with self.assertRaises(servidor.Error) as e:
+                    self.p.buscar_version()
+                self.assertEqual((e.exception.clase, self.p.version_lista), (clase, None))
+                self.p._buscar_sola()  # sola no molesta con avisos
+        self.assertEqual(self.p.avisos, [])
+        self.de_git.return_value = True
+        with self.assertRaises(servidor.Error):
+            self.p.buscar_version()
+
+    def test_busca_sola_cada_tanto_y_avisa_una_vez(self):
+        self.con_version()
+        reloj = [1000.]
+        with mock.patch.object(principal.time, "monotonic", lambda: reloj[0]), mock.patch.object(principal.threading, "Thread", lambda target, daemon: mock.Mock(start=target)):
+            self.p.jugando = {"id": "uno"}
+            self.p.mirar_version()
+            self.p.jugando = None
+            self.p.base.ajustar("actualizar", False)
+            self.p.mirar_version()
+            self.assertEqual(self.buscar.call_count, 0)  # ni mientras se juega ni apagado
+            self.p.ajustar(actualizar=True)
+            self.buscar.return_value = None
+            for hora in (0, 60, principal.CADA_VERSION + 1):
+                reloj[0] = 1000. + hora
+                self.p.mirar_version()
+            self.assertEqual((self.buscar.call_count, self.p.avisos), (2, []))
+            self.buscar.return_value = ("v9.1", "h")
+            for _ in range(3):
+                reloj[0] += principal.CADA_VERSION + 1
+                self.p.mirar_version()
+        self.assertEqual((self.buscar.call_count, [(a["clase"], a["version"]) for a in self.p.avisos], self.p.salir), (3, [("version_lista", "9.1")], False))
+
+    def test_en_segundo_plano_se_reinicia_solo_si_nadie_lo_usa(self):
+        self.con_version()
+        self.p.buscar_version()
+        with mock.patch.object(principal, "buscar_edge", return_value="edge"):
+            self.p.mirar_version()
+            self.assertFalse(self.p.salir)  # sin contar por fuera, se cierra con la ventana
+            self.p.afuera = True
+            for ocupado in ({"jugando": {"id": "uno"}}, {"tarea": {"que": "copiar"}}, {"ventana": mock.Mock(poll=lambda: None)}):
+                with mock.patch.multiple(self.p, **ocupado):
+                    self.p.mirar_version()
+                    self.assertFalse(self.p.salir, ocupado)
+            self.p.mirar_version()
+        self.assertEqual((self.p.salir, self.p.relanzar), (True, ["--segundo-plano", "--datos", str((self.t / "datos").resolve())]))
+        with mock.patch.object(self.p, "abrir_ventana") as abrir:
+            self.assertEqual((self.p.mostrar(), abrir.called), ({"sale": True}, False))  # si justo la abren, espera a la nueva
+
+    def test_reiniciar_para_instalar(self):
+        self.con_version()
+        with self.assertRaises(servidor.Error):
+            self.p.reiniciar()
+        self.p.buscar_version()
+        with mock.patch.object(self.p, "cerrar_ventana") as cerrar:
+            self.p.jugando = {"id": "uno"}
+            with self.assertRaises(servidor.Error):
+                self.p.reiniciar()
+            self.assertEqual((self.p.salir, cerrar.called), (False, False))
+            self.p.jugando = None
+            self.p.reiniciar()
+        self.assertEqual((self.p.salir, cerrar.called, self.p.relanzar), (True, True, ["--datos", str((self.t / "datos").resolve())]))
+
+    def test_cuenta_que_se_actualizo(self):
+        self.assertEqual(self.p.avisos, [])  # la primera vez no hay nada que contar
+        self.p.base.ajustar("version", "0.9")
+        for avisos in ([("actualizado", VERSION)], []):
+            otro = principal.Programa(self.t / "datos", con_ventana=False)
+            self.addCleanup(otro.base.cerrar)
+            self.assertEqual([(a["clase"], a["version"]) for a in otro.avisos], avisos)
 
     def test_cuenta_un_juego_abierto_por_fuera(self):
         self.esperar(self.p.buscar)

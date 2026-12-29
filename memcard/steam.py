@@ -11,7 +11,7 @@ import urllib.request
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from . import generos
+from . import VERSION, generos
 from .buscar import plano
 
 ARTE = "https://shared.steamstatic.com/store_item_assets/"
@@ -19,7 +19,7 @@ IMAGENES = {b"\xff\xd8\xff": ".jpg", b"\x89PN": ".png", b"RIF": ".webp", b"GIF":
 
 
 def abrir(url, espera=20):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "MemoryCard/1.3.1"}), timeout=espera)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": f"MemoryCard/{VERSION}"}), timeout=espera)
 
 
 def _json(url):

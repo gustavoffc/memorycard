@@ -3,6 +3,7 @@
 import ctypes
 import subprocess
 import sys
+import winreg
 from ctypes import HRESULT, POINTER, byref, c_int, c_long, c_ubyte, c_ulong, c_void_p, c_wchar_p
 from pathlib import Path
 
@@ -92,6 +93,15 @@ def con_windows(si, *opciones):
     except OSError:
         return False
     return bool(lugar)
+
+
+def frenado():
+    """Windows deja deshabilitar cada programa de inicio desde su propia Configuración, y eso se respeta."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder") as k:
+            return bool(winreg.QueryValueEx(k, NOMBRE)[0][0] & 1)
+    except (OSError, LookupError, TypeError):
+        return False
 
 
 def crear():

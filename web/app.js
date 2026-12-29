@@ -244,7 +244,9 @@ const PANTALLAS = {
         D.ajustes.segunda && !D.ajustes.segunda_esta ? h("p", {}, t("a_segunda_falta")) : null,
         h("p.con-boton", {}, h("span.ruta", {}, D.ajustes.segunda || t("a_segunda_no")), D.ajustes.segunda ? boton(t("a_segunda_quitar"), hacer("segunda", { quitar: true }), "suave") : null,
           boton(t(D.ajustes.segunda ? "cambiar" : "elegir_segunda"), hacer("segunda"), "", { disabled: !!D.tarea }))),
-      h("section.ajuste", {}, h("h2", {}, t("a_afuera")), h("p", {}, t("a_afuera_txt")), opciones("afuera", [[false, t("a_apagado")], [true, t("a_encendido")]])),
+      h("section.ajuste", {}, h("h2", {}, t("a_inicio")), h("p", {}, t("a_inicio_txt")), encender("inicio")),
+      h("section.ajuste", {}, h("h2", {}, t("a_afuera")), h("p", {}, t("a_afuera_txt")), encender("afuera")),
+      h("section.ajuste", {}, h("h2", {}, t("a_actualizar")), elegirVersion()),
       h("section.ajuste", {}, h("h2", {}, t("a_contacto")), h("p", {}, t("a_contacto_txt")), contacto()));
   },
 };
@@ -252,6 +254,24 @@ const PANTALLAS = {
 /** Un grupo de opciones de Ajustes: se elige una y se guarda sola. */
 const opciones = (clave, valores) => h(".opciones", { role: "radiogroup", "aria-label": t("a_" + clave) }, valores.map(([v, texto]) => h("label", {},
   h("input", { type: "radio", name: clave, value: v, checked: D.ajustes[clave] === v, onchange: hacer("ajustes", { [clave]: v }) }), h("span", {}, clave === "vista" ? icono(v) : "", texto))));
+
+const encender = (clave) => opciones(clave, [[false, t("a_apagado")], [true, t("a_encendido")]]);
+
+/** La versión que se usa y, si hay una más nueva, el botón para instalarla ya. */
+function elegirVersion() {
+  const { version, version_lista: lista, de_git: git } = D.ajustes, novedades = boton(t("novedades"), hacer("contacto", { que: "novedades" }), "suave");
+  const buscar = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    b.textContent = t("buscando_version");
+    await hacer("version", {}, (r) => r.lista || decir(t("m_al_dia")))();
+    if (b.isConnected) { b.disabled = false; b.textContent = t("buscar_version"); }
+  };
+  if (git) return [h("p", {}, t("a_de_git")), h("p.con-boton", {}, h("span", {}, t("version_actual", { version })), novedades)];
+  return [h("p", {}, t("a_actualizar_txt")), encender("actualizar"),
+    h("p.con-boton", {}, h("span", {}, lista ? t("version_lista", { version: lista }) : t("version_actual", { version })), novedades,
+      lista ? boton(t("reiniciar"), hacer("reiniciar", {}, () => new Promise(() => {})), "principal") : boton(t("buscar_version"), buscar))];  // la ventana se cierra: no hay nada más que esperar
+}
 
 /** Las muestras de los temas y, debajo, lo que se puede ajustar del elegido. */
 function elegirTema() {
@@ -609,9 +629,8 @@ async function actualizar() {
 
 function contar(a) {
   if (a.clase === "busqueda") return decir(a.nuevos > 1 ? t("m_busqueda", { n: a.nuevos }) : t("m_busqueda_" + a.nuevos));
-  if (a.clase === "sin_arranque") return decir(t("m_sin_arranque"), true);
-  if (a.clase === "sin_red") return decir(t("m_sin_red"), true);
-  if (["puesta", "deshecha", "borrado", "limpio", "segunda_lista"].includes(a.clase)) return decir(t("m_" + a.clase, a));
+  if (["sin_arranque", "arranque_frenado", "sin_red", "no_actualizo"].includes(a.clase)) return decir(t("m_" + a.clase), true);
+  if (["puesta", "deshecha", "borrado", "limpio", "segunda_lista", "version_lista", "actualizado"].includes(a.clase)) return decir(t("m_" + a.clase, a));
   if (a.clase === "sesion" && vista.que in E) cargarEstadisticas();
   if (a.clase === "sesion") return decir(t("m_sesion", { juego: a.juego, tiempo: tiempo(a.abierto), como: t("m_" + a.como) }), !["nueva", "igual"].includes(a.como));
   if (a.clase === "no_abrio") return decir(t("m_no_abrio", a), true);

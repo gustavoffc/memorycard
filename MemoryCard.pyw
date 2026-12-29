@@ -7,6 +7,12 @@ if sys.version_info < (3, 12):
                                      "https://www.python.org/downloads/windows/" % (sys.version_info[:2] * 2), "MemoryCard", 0x30)
     sys.exit()
 
+from memcard import actualizar
+
+if actualizar.terminar():
+    actualizar.abrir_de_nuevo(*sys.argv[1:])
+    sys.exit()
+
 from memcard.principal import main
 
 main()
