@@ -230,32 +230,66 @@ const PANTALLAS = {
   resumen: () => pantallaResumen(),
 
   ajustes() {
+    const pestana = (cual) => h("button", { type: "button", role: "tab", id: "seccion-" + cual, name: "seccion-" + cual, "aria-controls": "panel", "aria-selected": String(cual === seccion),
+      tabindex: cual === seccion ? 0 : -1, onclick: () => verSeccion(cual) }, t("sec_" + cual));
     return h(".pagina.angosta", {}, h("header.barra", {}, h("h1", {}, t("ajustes"))),
-      h("section.ajuste", {}, h("h2", {}, t("a_acceso"), recomendado()), h("p", {}, t("a_acceso_txt")), h(".botones", {}, botonAcceso())),
-      h("section.ajuste", {}, h("h2", {}, t("a_color")), h("p", {}, t("a_color_txt")), elegirTema()),
-      esEscena() || (conFondo() && /\.(gif|webp)$/.test(D.ajustes.fondo)) ? h("section.ajuste", {}, h("h2", {}, t("a_animar")), h("p", {}, t("a_animar_txt")),
-        opciones("animar", ["frente", "siempre", "nunca"].map((v) => [v, t("animar_" + v)])),
-        esEscena() && D.ajustes.animar !== "nunca" ? [h("h3", {}, t("a_cuadros")), opciones("cuadros", ["ahorro", "normal", "alta"].map((v) => [v, t("cuadros_" + v)]))] : null) : null,
-      h("section.ajuste", {}, h("h2", {}, t("a_tema")), opciones("tema", ["sistema", "claro", "oscuro"].map((v) => [v, t("tema_" + v)]))),
-      h("section.ajuste", {}, h("h2", {}, t("a_vista")), opciones("vista", VISTAS.map((v) => [v, t("vista_" + v)]))),
-      h("section.ajuste", {}, h("h2", {}, t("a_idioma")), opciones("idioma", [["en", "English"], ["es", "Español"]])),
-      h("section.ajuste", {}, h("h2", {}, t("a_carpeta")), h("p", {}, t("a_carpeta_txt")), h("p.con-boton", {}, h("span.ruta", {}, D.ajustes.carpeta || "—"), boton(t("cambiar"), hacer("carpeta")))),
-      h("section.ajuste", {}, h("h2", {}, t("a_segunda")), h("p", {}, t("a_segunda_txt", { peso: peso(D.juegos.reduce((n, j) => n + j.ultima_copia, 0)) })),
-        D.ajustes.segunda && !D.ajustes.segunda_esta ? h("p", {}, t("a_segunda_falta")) : null,
-        h("p.con-boton", {}, h("span.ruta", {}, D.ajustes.segunda || t("a_segunda_no")), D.ajustes.segunda ? boton(t("a_segunda_quitar"), hacer("segunda", { quitar: true }), "suave") : null,
-          boton(t(D.ajustes.segunda ? "cambiar" : "elegir_segunda"), hacer("segunda"), "", { disabled: !!D.tarea }))),
-      h("section.ajuste", {}, h("h2", {}, t("a_inicio")), h("p", {}, t("a_inicio_txt")), encender("inicio")),
-      h("section.ajuste", {}, h("h2", {}, t("a_afuera")), h("p", {}, t("a_afuera_txt")), encender("afuera")),
-      h("section.ajuste", {}, h("h2", {}, t("a_actualizar")), elegirVersion()),
-      h("section.ajuste", {}, h("h2", {}, t("a_contacto")), h("p", {}, t("a_contacto_txt")), contacto()));
+      h(".secciones", { role: "tablist", "aria-label": t("ajustes"), onkeydown: moverSeccion }, Object.keys(SECCIONES).map(pestana)),
+      h("div", { role: "tabpanel", id: "panel", "aria-labelledby": "seccion-" + seccion }, SECCIONES[seccion]()));
   },
 };
+
+// ---- ajustes
+
+/** Un renglón: a la izquierda qué es, a la derecha con qué se cambia y, si no entra ahí, abajo. */
+const renglon = (titulo, detalle, control, abajo) => h("section.ajuste", {}, h(".que-es", {}, h("h2", {}, titulo), detalle), control, abajo && h(".abajo", {}, abajo));
+const parrafo = (clave, datos) => h("p", {}, t(clave, datos));
+
+/** Ajustes muestra un grupo por vez. */
+const SECCIONES = {
+  apariencia: () => [
+    renglon(t("a_idioma"), null, opciones("idioma", [["en", "English"], ["es", "Español"]])),
+    renglon(t("a_tema"), null, opciones("tema", ["sistema", "claro", "oscuro"].map((v) => [v, t("tema_" + v)]))),
+    renglon(t("a_vista"), null, opciones("vista", VISTAS.map((v) => [v, t("vista_" + v)]))),
+    renglon(t("a_color"), parrafo("a_color_txt"), null, elegirTema()),
+    esEscena() || (conFondo() && /\.(gif|webp)$/.test(D.ajustes.fondo)) ? renglon(t("a_animar"), parrafo("a_animar_txt"), opciones("animar", ["frente", "siempre", "nunca"].map((v) => [v, t("animar_" + v)]))) : null,
+    esEscena() && D.ajustes.animar !== "nunca" ? renglon(t("a_cuadros"), null, opciones("cuadros", ["ahorro", "normal", "alta"].map((v) => [v, t("cuadros_" + v)]))) : null],
+  juegos: () => [
+    renglon(t("a_carpeta"), [parrafo("a_carpeta_txt"), h("p.ruta", {}, D.ajustes.carpeta || "—")], boton(t("cambiar"), hacer("carpeta"))),
+    renglon(t("a_segunda"), [parrafo("a_segunda_txt", { peso: peso(D.juegos.reduce((n, j) => n + j.ultima_copia, 0)) }), D.ajustes.segunda && !D.ajustes.segunda_esta ? parrafo("a_segunda_falta") : null,
+      h("p.ruta", {}, D.ajustes.segunda || t("a_segunda_no"))], h(".botones", {}, D.ajustes.segunda ? boton(t("a_segunda_quitar"), hacer("segunda", { quitar: true }), "suave") : null,
+      boton(t(D.ajustes.segunda ? "cambiar" : "elegir_segunda"), hacer("segunda"), "", { disabled: !!D.tarea })))],
+  inicio: () => [encender("inicio"), encender("afuera"), renglon([t("a_acceso"), recomendado()], parrafo("a_acceso_txt"), botonAcceso())],
+  acerca: () => [...elegirVersion(), renglon(t("a_contacto"), parrafo("a_contacto_txt"), contacto()),
+    renglon(t("a_bienvenida"), null, boton(t("bv_ver"), () => { otraVez = true; pintarBienvenida(); }))],
+};
+let seccion = "apariencia";
+
+function verSeccion(cual) {
+  seccion = cual;
+  pintarPantalla();
+  $("#pantalla").scrollTop = 0;
+  $("#seccion-" + cual).focus({ preventScroll: true });
+}
+
+/** Con las flechas, Inicio y Fin se pasa de una pestaña a otra. */
+function moverSeccion(e) {
+  const todas = Object.keys(SECCIONES), n = todas.indexOf(seccion), a = { ArrowRight: n + 1, ArrowLeft: n - 1, Home: 0, End: -1 }[e.key];
+  if (a === undefined) return;
+  e.preventDefault();
+  verSeccion(todas.at(a % todas.length));
+}
 
 /** Un grupo de opciones de Ajustes: se elige una y se guarda sola. */
 const opciones = (clave, valores) => h(".opciones", { role: "radiogroup", "aria-label": t("a_" + clave) }, valores.map(([v, texto]) => h("label", {},
   h("input", { type: "radio", name: clave, value: v, checked: D.ajustes[clave] === v, onchange: hacer("ajustes", { [clave]: v }) }), h("span", {}, clave === "vista" ? icono(v) : "", texto))));
 
-const encender = (clave) => opciones(clave, [[false, t("a_apagado")], [true, t("a_encendido")]]);
+/** Una opción que se prende y se apaga. Si no se pudo guardar, la marca vuelve a su lugar. */
+const marca = (clave, mas) => h("input", { type: "checkbox", name: clave, checked: D.ajustes[clave], ...mas, onchange: async ({ target }) => {
+  await hacer("ajustes", { [clave]: target.checked })();
+  target.checked = D.ajustes[clave];
+} });
+
+const encender = (clave) => renglon(h("label", { for: "llave-" + clave }, t("a_" + clave)), h("p", { id: "detalle-" + clave }, t(`a_${clave}_txt`)), marca(clave, { class: "llave", role: "switch", id: "llave-" + clave, "aria-describedby": "detalle-" + clave }));
 
 /** La versión que se usa y, si hay una más nueva, el botón para instalarla ya. */
 function elegirVersion() {
@@ -267,13 +301,14 @@ function elegirVersion() {
     await hacer("version", {}, (r) => r.lista || decir(t("m_al_dia")))();
     if (b.isConnected) { b.disabled = false; b.textContent = t("buscar_version"); }
   };
-  if (git) return [h("p", {}, t("a_de_git")), h("p.con-boton", {}, h("span", {}, t("version_actual", { version })), novedades)];
-  return [h("p", {}, t("a_actualizar_txt")), encender("actualizar"),
-    h("p.con-boton", {}, h("span", {}, lista ? t("version_lista", { version: lista }) : t("version_actual", { version })), novedades,
-      lista ? boton(t("reiniciar"), hacer("reiniciar", {}, () => new Promise(() => {})), "principal") : boton(t("buscar_version"), buscar))];  // la ventana se cierra: no hay nada más que esperar
+  if (git) return [renglon(t("version_actual", { version }), parrafo("a_de_git"), novedades)];
+  return [encender("actualizar"),
+    renglon(t("version_actual", { version }), lista ? parrafo("version_lista", { version: lista }) : null, h(".botones", {}, novedades,
+      lista ? boton(t("reiniciar"), hacer("reiniciar", {}, () => new Promise(() => {})), "principal") : boton(t("buscar_version"), buscar)))];  // la ventana se cierra: no hay nada más que esperar
 }
 
-/** Las muestras de los temas y, debajo, lo que se puede ajustar del elegido. */
+/** Las muestras de los temas y, debajo, lo que se puede ajustar del elegido. Los de un color son muchos: están detrás de un botón. */
+let verColores = null;
 function elegirTema() {
   const { color, fondo, tono } = D.ajustes, sinCambios = () => pintarPantalla();  // si se arrepiente en el cuadro de Windows, la marca vuelve a su lugar
   const muestra = (cual) => {
@@ -284,10 +319,20 @@ function elegirTema() {
   };
   const barra = h("input", { type: "range", name: "tono", min: 0, max: 359, value: tono, "aria-label": t("a_tono"),
     oninput: (e) => { D.ajustes.tono = +e.target.value; ambientar(actual()); pintarMuestra($('.muestra [value="propio"] + .cuadro'), "propio"); }, onchange: (e) => hacer("ajustes", { tono: +e.target.value })() });
+  const lisos = Object.keys(TEMAS), guardados = h(".temas", { role: "radiogroup", "aria-label": t("a_colores"), id: "lisos" }), llave = boton("", () => { verColores = !verColores; mostrar(); }, "", { name: "lisos", "aria-controls": "lisos" });
+  const mostrar = () => {
+    guardados.hidden = !verColores;
+    guardados.replaceChildren(...(verColores ? lisos.map(muestra) : []));
+    llave.setAttribute("aria-expanded", String(verColores));
+    llave.textContent = t(verColores ? "ocultar_colores" : "ver_colores", { n: lisos.length });
+  };
+  verColores ??= color in TEMAS;  // si el elegido es uno de esos, se ve apenas se entra
+  mostrar();
   return [h(".temas", { role: "radiogroup", "aria-label": t("a_color") }, ["juego", "fondo", "propio"].map(muestra),
-      h("h3", {}, t("a_animados")), [...ANIMADOS, ...D.ajustes.personales].map(muestra), h("h3", {}, t("a_colores")), Object.keys(TEMAS).map(muestra)),
+      h("h3", {}, t("a_animados")), [...ANIMADOS, ...D.ajustes.personales].map(muestra)),
     color === "propio" ? h("label.tono", {}, t("a_tono"), barra) : null,
-    fondo && color === "fondo" ? h(".botones", {}, boton(t("fondo_cambiar"), hacer("fondo")), boton(t("fondo_quitar"), hacer("fondo", { quitar: true }), "suave")) : null];
+    fondo && color === "fondo" ? h(".botones", {}, boton(t("fondo_cambiar"), hacer("fondo")), boton(t("fondo_quitar"), hacer("fondo", { quitar: true }), "suave")) : null,
+    h("div", {}, llave), guardados];
 }
 
 const resumen = (j) => j[D.ajustes.idioma] || j.en || j.es;
@@ -526,27 +571,38 @@ const contacto = () => h(".botones", {}, boton(t("github"), hacer("contacto", { 
 const recomendado = () => h("span.recomendado", {}, t("recomendado"));
 const botonAcceso = (...mas) => boton([t("acceso"), ...mas], hacer("acceso", {}, ({ puestos }) => decir(t(puestos.length > 1 ? "m_acceso" : "m_acceso_" + puestos[0]))));
 
-/** Se ve una sola vez, la primera que se abre el programa. */
+/** Aparece sola la primera vez que se abre el programa. Después se puede volver a ver desde Ajustes. */
+let otraVez = false;
+function cerrarBienvenida() {
+  if (D.ajustes.bienvenida) return hacer("bienvenida")();
+  otraVez = false;
+  pintarBienvenida();
+}
+/** Lo que viene activado se elige acá, antes de empezar. */
+const casilla = (clave, texto) => h("label.marcar", {}, marca(clave), h("span", {}, texto));
+
 function pintarBienvenida() {
-  const d = $("#bienvenida");
-  if (!D.ajustes.bienvenida) return d.open && d.close();
+  const d = $("#bienvenida"), foco = d.contains(document.activeElement) && document.activeElement.name;
+  if (!D.ajustes.bienvenida && !otraVez) return d.open && d.close();
   const [tono, fuerza, colores] = TEMAS.medianoche;
   d.style.cssText = `--h: ${tono}; --c: ${fuerza}`;
   d.replaceChildren(manchas(pintura(colores), document.documentElement.dataset.tema === "claro"), h(".recibo", {},
     h(".saludo", {}, h("h1", {}, t("bv_titulo")), h("p.grande", {}, t("bv_gracias")), h("p.grande", {}, t("bv_para")),
       h("section", {}, h("h2", {}, t("bv_privado")), h("p", {}, t("bv_privado_txt"))),
-      h(".botones", {}, h("button.principal", { type: "button", autofocus: true, onclick: hacer("bienvenida") }, t("bv_empezar")), botonAcceso(recomendado())), h(".botones", {}, ...contacto().childNodes)),
-    h(".tarjeta", {}, h("ul", {}, [["biblioteca", "juntos"], ["reloj", "horas"], ["partidas", "partidas"], ["vitrina", "temas"]].map(([dibujo, que]) =>
-      h("li", {}, icono(dibujo), h("div", {}, h("h2", {}, t("bv_" + que)), h("p", {}, t(`bv_${que}_txt`))))))),
-    opciones("idioma", [["en", "English"], ["es", "Español"]])));
+      h("section", {}, h("h2", {}, t("bv_inicio")), casilla("inicio", t("bv_inicio_txt")), casilla("afuera", t("bv_afuera_txt")), h("p", {}, t("bv_cambiar"))),
+      h(".botones", {}, h("button.principal", { type: "button", autofocus: true, onclick: cerrarBienvenida }, t(D.ajustes.bienvenida ? "bv_empezar" : "volver")), botonAcceso(recomendado())), h(".botones", {}, ...contacto().childNodes)),
+    h(".lado", {}, opciones("idioma", [["en", "English"], ["es", "Español"]]), h(".tarjeta", {}, h("ul", {}, [["biblioteca", "juntos"], ["reloj", "horas"], ["partidas", "partidas"], ["vitrina", "temas"]].map(([dibujo, que]) =>
+      h("li", {}, icono(dibujo), h("div", {}, h("h2", {}, t("bv_" + que)), h("p", {}, t(`bv_${que}_txt`))))))))));
   if (!d.open) d.showModal();
+  else if (foco) d.querySelector(`[name="${foco}"]:is([type="checkbox"], :checked)`)?.focus();
 }
-$("#bienvenida").addEventListener("cancel", (e) => { e.preventDefault(); hacer("bienvenida")(); });
+$("#bienvenida").addEventListener("cancel", (e) => { e.preventDefault(); cerrarBienvenida(); });
 
 // ---- marcha
 
 function ir(que, id = null) {
   vista = { que, id };
+  verColores = null;
   if (id) elegido = id;
   if (id && D.juegos.find((j) => j.id === id)?.nuevo) pedir("juego", { id, nuevo: 0 }).catch(() => {});
   marcarEstante();
@@ -567,12 +623,12 @@ function pintarPantalla() {
 
 /** Rehace todo sin sacar a nadie de la búsqueda mientras escribe. */
 function pintarTodo() {
-  const activo = document.activeElement, foco = activo?.id === "filtro", enGenero = activo?.id === "genero", ajuste = activo?.closest(".ajuste") && activo.name;
+  const activo = document.activeElement, foco = activo?.id === "filtro", enGenero = activo?.id === "genero", ajuste = activo?.closest(".ajuste, .secciones") && activo.name;
   pintarEstante();
   if (vista.que === "biblioteca" || !(foco || enGenero)) pintarPantalla();
   if (enGenero) $("#genero")?.focus();
   if (foco && $("#filtro")) { $("#filtro").focus(); $("#filtro").setSelectionRange(filtro.length, filtro.length); }
-  if (ajuste) $(`.ajuste [name="${ajuste}"]${activo.type === "radio" ? ":checked" : ""}`)?.focus({ preventScroll: true });
+  if (ajuste) $(`:is(.ajuste, .secciones) [name="${ajuste}"]${activo.type === "radio" ? ":checked" : ""}`)?.focus({ preventScroll: true });
 }
 
 /** Las portadas que se ven llevan un nombre: así el navegador sabe cuál es cuál antes y después del cambio. */

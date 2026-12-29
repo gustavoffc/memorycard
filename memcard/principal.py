@@ -34,6 +34,7 @@ AJUSTES = {"idioma": ("es", "en"), "tema": ("sistema", "claro", "oscuro"), "orde
            "vista": ("lista", "mural", "vitrina"), "tono": range(360),
            "animar": ("siempre", "frente", "nunca"), "cuadros": ("ahorro", "normal", "alta"), "afuera": (False, True), "inicio": (False, True), "actualizar": (False, True),
            "color": ("juego", "fondo", "propio", "torii", "luna", "ciudad", "reino", "grafito", "medianoche", "oceano", "hielo", "bosque", "retro", "oro", "lava", "atardecer", "sakura", "neon", "uva")}
+DE_FABRICA = ("afuera", "inicio")  # vienen activadas: la bienvenida las muestra y las activa al terminar
 FONDO_MAX = 40     # megas
 PERFIL = "https://github.com/gustavoffc"
 CONTACTO = {"github": PERFIL, "reporte": PERFIL + "/memorycard/issues", "novedades": PERFIL + "/memorycard/releases"}
@@ -116,7 +117,8 @@ class Programa:
         return self.base.ajuste("idioma") or "en"
 
     def _ajustes(self):
-        a = {"idioma": self._idioma(), "tema": "sistema", "orden": "nombre", "vista": "lista", "color": "juego", "tono": 275, "animar": "frente", "cuadros": "normal", "afuera": False, "inicio": False, "actualizar": True,
+        a = {"idioma": self._idioma(), "tema": "sistema", "orden": "nombre", "vista": "lista", "color": "juego", "tono": 275, "animar": "frente", "cuadros": "normal", "actualizar": True,
+             **dict.fromkeys(DE_FABRICA, not self.base.ajuste("recibido")),  # en una biblioteca de antes siguen como estaban
              **{c: v for c in AJUSTES if (v := self.base.ajuste(c)) is not None}}
         personales = self.personales()
         if a["color"] not in (*AJUSTES["color"], *personales):
@@ -477,8 +479,11 @@ class Programa:
         self.salir = True
 
     def recibir(self):
-        """La bienvenida ya se vio: no aparece más."""
-        self.base.ajustar("recibido", True)
+        """La bienvenida ya se vio: no aparece más. Activa lo que viene activado, menos lo que se haya apagado ahí."""
+        if not self.base.ajuste("recibido"):
+            self.base.ajustar("recibido", True)
+            if faltan := {c: True for c in DE_FABRICA if self.base.ajuste(c) is None}:
+                self.ajustar(**faltan)
         return {}
 
     def contactar(self, que):

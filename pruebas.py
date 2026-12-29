@@ -793,6 +793,9 @@ class Biblioteca(ConCarpeta):
             p = mock.patch.object(quien, que, return_value=None)
             p.start()
             self.addCleanup(p.stop)
+        p = mock.patch.object(principal.acceso, "con_windows", return_value=True)  # nunca toca el inicio de Windows de verdad
+        self.con_windows = p.start()
+        self.addCleanup(p.stop)
         self.crear("j/a/Uno/Uno.exe")
         self.crear("j/b/Dos/Dos.exe")
         self.crear("j/b/Dos/save/slot1.sav")
@@ -1048,7 +1051,37 @@ class Biblioteca(ConCarpeta):
             self.p.ajustar(afuera=si)
         return w.call_args.args
 
-    def test_por_fuera_viene_apagado_y_se_activa(self):
+    def de_fabrica(self):
+        a = self.p.todo()["ajustes"]
+        return a["inicio"], a["afuera"], self.p.afuera, self.con_windows.call_count
+
+    def test_vienen_activadas_y_se_activan_al_terminar_la_bienvenida(self):
+        self.assertEqual(self.de_fabrica(), (True, True, False, 0))  # se ven marcadas, pero todavía no se tocó nada
+        self.p.recibir()
+        self.assertEqual(self.de_fabrica(), (True, True, True, 1))
+        self.assertEqual(self.con_windows.call_args.args, (True, "--datos", str((self.t / "datos").resolve())))
+        self.p.ajustar(inicio=False, afuera=False)
+        self.p.recibir()  # volver a verla no las activa de nuevo
+        self.assertEqual(self.de_fabrica(), (False, False, False, 2))
+
+    def test_lo_que_se_apaga_en_la_bienvenida_queda_apagado(self):
+        self.p.ajustar(afuera=False)
+        self.assertEqual(self.de_fabrica()[:3], (True, False, False))
+        self.p.recibir()
+        self.assertEqual(self.de_fabrica()[:3], (True, False, False))
+        self.p.base.ajustar("recibido", None)
+        self.p.ajustar(inicio=False)
+        veces = self.con_windows.call_count
+        self.p.recibir()
+        self.assertEqual(self.de_fabrica(), (False, False, False, veces))
+
+    def test_una_biblioteca_de_antes_sigue_como_estaba(self):
+        self.p.base.ajustar("recibido", True)
+        self.p.recibir()
+        self.assertEqual(self.de_fabrica(), (False, False, False, 0))
+
+    def test_por_fuera_se_activa_y_se_apaga(self):
+        self.p.base.ajustar("recibido", True)
         self.assertEqual((self.p.todo()["ajustes"]["afuera"], self.p.afuera), (False, False))
         self.assertEqual(self.activar(), (True, "--segundo-plano", "--datos", str((self.t / "datos").resolve())))
         self.assertEqual((self.p.todo()["ajustes"]["afuera"], self.p.afuera), (True, True))
@@ -1061,6 +1094,7 @@ class Biblioteca(ConCarpeta):
 
     def test_abrir_con_windows(self):
         datos = ("--datos", str((self.t / "datos").resolve()))
+        self.p.base.ajustar("recibido", True)
         self.assertFalse(self.p.todo()["ajustes"]["inicio"])
         with mock.patch.object(principal.acceso, "con_windows", return_value=True) as w, mock.patch.object(principal.acceso, "frenado", return_value=False) as frenado:
             pasos = (({"inicio": True}, (True, *datos)), ({"afuera": True}, (True, *datos)), ({"inicio": False}, (True, "--segundo-plano", *datos)), ({"afuera": False}, (False, "--segundo-plano", *datos)))

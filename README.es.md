@@ -36,7 +36,7 @@ Gratis y de código abierto. El programa entero pesa unos 120 KB.
 | --- | --- |
 | **Encuentra los juegos** | Se elige la carpeta donde están. MemoryCard averigua qué programa inicia cada uno. |
 | **Los viste** | Portada, fondo, logo, descripción y géneros salen de las páginas públicas de Steam, aunque el juego no venga de ahí. |
-| **Cuenta las horas** | Por día, mes y año, con resumen semanal, mensual y anual. Si lo desea, también de los juegos que abre sin él. |
+| **Cuenta las horas** | Por día, mes y año, con resumen semanal, mensual y anual. También de los juegos que se abren sin él. |
 | **Cuida las partidas** | Las copia cada vez que se cierra un juego, y puede devolver una si se vuelve a instalar. |
 | **Se ordena solo** | JRPG, terror, fantasía, roguelike... Los géneros se completan solos. Se pueden cambiar o inventar otros, y filtrar por ellos. |
 | **No molesta** | La ventana se cierra durante el juego y vuelve al terminar. |
@@ -159,7 +159,9 @@ Juegos
 
 Comienza en inglés. El español se elige en la bienvenida o en Ajustes.
 
-**Crear acceso directo**, en esos mismos dos lugares, pone MemoryCard en el escritorio y en el menú Inicio con su propio ícono. Es la forma recomendada de abrirlo. Para que se abra solo al encender la computadora, está **Abrir con Windows**, en Ajustes.
+**Crear acceso directo**, en esos mismos dos lugares, pone MemoryCard en el escritorio y en el menú Inicio con su propio ícono. Es la forma recomendada de abrirlo.
+
+La bienvenida también muestra dos opciones que vienen activadas: abrir MemoryCard al encender la computadora y contar los juegos que se abren sin él. Se pueden desmarcar ahí mismo o cambiar después en Ajustes, en **Inicio y segundo plano**. Nada se configura hasta presionar **Comenzar**.
 
 ## Privacidad
 
@@ -221,7 +223,7 @@ Se puede agregar cualquier programa con **Agregar un juego**. Las tiendas que ya
 <summary><b>¿Cuenta los juegos que se abren sin MemoryCard?</b></summary>
 <br>
 
-Solo si se activa en Ajustes, en **Juegos abiertos por fuera**. En ese caso MemoryCard se inicia con Windows y permanece en segundo plano, con unos 45 MB de memoria. También copia la partida al cerrar el juego. Los juegos de Dolphin solo cuentan si se abren desde MemoryCard.
+Sí. Para eso se inicia con Windows y permanece en segundo plano, con unos 45 MB de memoria. Se puede desactivar en la bienvenida o en Ajustes, en **Inicio y segundo plano**. Si ya usaba MemoryCard antes de la versión 1.5, queda como lo tenía. También copia la partida al cerrar el juego. Los juegos de Dolphin solo cuentan si se abren desde MemoryCard.
 
 </details>
 
@@ -237,9 +239,9 @@ Sí. Lo más fácil es un GIF o un WebP animado, desde Ajustes. Quien sepa dibuj
 <summary><b>¿Cómo se actualiza o se quita?</b></summary>
 <br>
 
-Se actualiza solo. Cuando hay una versión nueva aquí, la descarga, la revisa y la instala la próxima vez que se abre MemoryCard. La biblioteca se conserva. Se puede desactivar, o instalar una versión en el momento, en Ajustes, en **Actualizaciones**. Las versiones anteriores a la 1.4 todavía no lo hacen: extraiga la nueva encima, solo por esta vez.
+Se actualiza solo. Cuando hay una versión nueva aquí, la descarga, la revisa y la instala la próxima vez que se abre MemoryCard. La biblioteca se conserva. Se puede desactivar, o instalar una versión en el momento, en Ajustes, en **Actualizaciones y contacto**. Las versiones anteriores a la 1.4 todavía no lo hacen: extraiga la nueva encima, solo por esta vez.
 
-Para quitarlo, desactive **Abrir con Windows** y **Juegos abiertos por fuera** si los usa, y elimine la carpeta y los accesos directos. Las copias de las partidas quedan en la carpeta de juegos.
+Para quitarlo, desactive **Abrir con Windows** y **Juegos abiertos por fuera** en Ajustes, en **Inicio y segundo plano**, ciérrelo y elimine la carpeta y los accesos directos. Las copias de las partidas quedan en la carpeta de juegos.
 
 </details>
 

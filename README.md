@@ -36,7 +36,7 @@ English | [Español](README.es.md)
 | --- | --- |
 | **Finds your games** | Choose the folder where you keep them. MemoryCard works out which program starts each one. |
 | **Dresses them up** | Cover, background, logo, description and genres come from Steam's public pages, even if you didn't get the game there. |
-| **Counts your hours** | Per day, month and year, with weekly, monthly and yearly summaries. If you want, also for games you open without it. |
+| **Counts your hours** | Per day, month and year, with weekly, monthly and yearly summaries. Also for games you open without it. |
 | **Looks after your saves** | It copies them every time you close a game, and can put one back if you reinstall it. |
 | **Sorts itself** | JRPG, horror, fantasy, roguelike... Genres fill in on their own. You can change them or invent your own, and filter by them. |
 | **Gets out of the way** | The window closes while you play and comes back when you finish. |
@@ -159,7 +159,9 @@ Games
 
 It starts in English. You can switch to Spanish on the welcome screen or in Settings.
 
-**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon. It is the recommended way to open it. To have it open by itself when the PC is turned on, use **Open with Windows** in Settings.
+**Create shortcut**, in those same two places, puts MemoryCard on the desktop and in the Start menu with its own icon. It is the recommended way to open it.
+
+The welcome screen also shows two options that come turned on: opening MemoryCard when the PC is turned on, and counting games opened without it. Untick them there if you don't want them, or change them later in Settings, under **Startup and background**. Nothing is set up until you press **Get started**.
 
 ## Privacy
 
@@ -221,7 +223,7 @@ You can add any program with **Add a game**. Stores that already sync your saves
 <summary><b>Does it count games I open without MemoryCard?</b></summary>
 <br>
 
-Only if you turn it on, in Settings, under **Games opened elsewhere**. MemoryCard then starts with Windows and stays in the background, using about 45 MB of memory. It also copies the save when you close the game. Dolphin games only count when opened from MemoryCard.
+Yes. For that, it starts with Windows and stays in the background, using about 45 MB of memory. You can turn it off on the welcome screen or in Settings, under **Startup and background**. If you were already using MemoryCard before version 1.5, it stays the way you had it. It also copies the save when you close the game. Dolphin games only count when opened from MemoryCard.
 
 </details>
 
@@ -237,9 +239,9 @@ Yes. The easy way is a GIF or an animated WebP, from Settings. If you can draw w
 <summary><b>How do I update it or remove it?</b></summary>
 <br>
 
-It updates itself. When there is a new version here, it downloads it, checks it and installs it the next time you open MemoryCard. Your library is kept. You can turn this off, or install a version right away, in Settings, under **Updates**. Versions before 1.4 don't have this yet: extract the new one over the old one, just this once.
+It updates itself. When there is a new version here, it downloads it, checks it and installs it the next time you open MemoryCard. Your library is kept. You can turn this off, or install a version right away, in Settings, under **Updates and contact**. Versions before 1.4 don't have this yet: extract the new one over the old one, just this once.
 
-To remove it, turn off **Open with Windows** and **Games opened elsewhere** if you use them, and delete the folder and the shortcuts. The save copies stay in your games folder.
+To remove it, turn off **Open with Windows** and **Games opened elsewhere** in Settings, under **Startup and background**, close it, and delete the folder and the shortcuts. The save copies stay in your games folder.
 
 </details>
 
