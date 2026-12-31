@@ -19,7 +19,7 @@ Un lanzador liviano para los juegos de PC que no están en ninguna tienda.<br>Lo
 
 [![Última versión](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=versi%C3%B3n&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 o posterior](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-4b4392)](LICENSE)
 
-Gratis y de código abierto. El programa entero pesa unos 120 KB.
+Gratis y de código abierto. El programa entero pesa unos 140 KB.
 
 [English](README.md) | Español
 

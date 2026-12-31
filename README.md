@@ -19,7 +19,7 @@ A light launcher for the PC games that don't live in a store.<br>It finds them i
 
 [![Latest version](https://img.shields.io/github/v/release/gustavoffc/memorycard?label=version&color=4b4392)](https://github.com/gustavoffc/memorycard/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-4b4392) ![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-4b4392) [![MIT license](https://img.shields.io/badge/license-MIT-4b4392)](LICENSE)
 
-Free and open source. The whole program weighs about 120 KB.
+Free and open source. The whole program weighs about 140 KB.
 
 English | [Español](README.es.md)
 
