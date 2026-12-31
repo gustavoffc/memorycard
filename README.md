@@ -276,4 +276,4 @@ MemoryCard is not affiliated with Valve, Steam or Nintendo. Covers and names bel
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for the code. Saku and Mochi, the characters in [`web/saku-mochi.png`](web/saku-mochi.png), are not covered by it: © 2026 Gustavo Fernández Calvi, all rights reserved.

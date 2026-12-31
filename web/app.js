@@ -240,8 +240,8 @@ const PANTALLAS = {
 
 // ---- ajustes
 
-/** Un renglón: a la izquierda qué es, a la derecha con qué se cambia y, si no entra ahí, abajo. */
-const renglon = (titulo, detalle, control, abajo) => h("section.ajuste", {}, h(".que-es", {}, h("h2", {}, titulo), detalle), control, abajo && h(".abajo", {}, abajo));
+/** Un renglón: a la izquierda qué es, a la derecha con qué se cambia y, si no entra ahí, abajo. El dibujo, si tiene, va adelante. */
+const renglon = (titulo, detalle, control, abajo, dibujo) => h("section.ajuste", {}, dibujo, h(".que-es", {}, h("h2", {}, titulo), detalle), control, abajo && h(".abajo", {}, abajo));
 const parrafo = (clave, datos) => h("p", {}, t(clave, datos));
 
 /** Ajustes muestra un grupo por vez. */
@@ -259,7 +259,7 @@ const SECCIONES = {
       h("p.ruta", {}, D.ajustes.segunda || t("a_segunda_no"))], h(".botones", {}, D.ajustes.segunda ? boton(t("a_segunda_quitar"), hacer("segunda", { quitar: true }), "suave") : null,
       boton(t(D.ajustes.segunda ? "cambiar" : "elegir_segunda"), hacer("segunda"), "", { disabled: !!D.tarea })))],
   inicio: () => [encender("inicio"), encender("afuera"), renglon([t("a_acceso"), recomendado()], parrafo("a_acceso_txt"), botonAcceso())],
-  acerca: () => [...elegirVersion(), renglon(t("a_contacto"), parrafo("a_contacto_txt"), contacto()),
+  acerca: () => [...elegirVersion(), renglon(t("a_contacto"), [parrafo("a_contacto_txt"), h("p.credito", {}, t("a_credito"))], contacto(), null, h("img.firma", { src: "/web/saku-mochi.png", width: 48, height: 48, alt: t("a_firma") })),
     renglon(t("a_bienvenida"), null, boton(t("bv_ver"), () => { otraVez = true; pintarBienvenida(); }))],
 };
 let seccion = "apariencia";

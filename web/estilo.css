@@ -364,6 +364,9 @@ td .marca:not(:first-child) { display: block; font-size: 14px; }
 .llave:checked { background: var(--acento); box-shadow: none; }
 .llave:checked::before { translate: 20px; background: var(--en-acento); }
 .ajuste p:not(.ruta) { color: var(--suave); }
+.ajuste .credito { font-size: 13px; }
+.firma { flex: none; align-self: flex-start; margin: 2px -8px 0 0; }
+.firma + .que-es p { text-wrap: pretty; }
 .opciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .opciones label { cursor: pointer; }
 .temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 14px 12px; }

@@ -274,4 +274,4 @@ MemoryCard no tiene relación con Valve, Steam ni Nintendo. Las portadas y los n
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](LICENSE) para el código. Saku y Mochi, los personajes de [`web/saku-mochi.png`](web/saku-mochi.png), quedan fuera de esa licencia: © 2026 Gustavo Fernández Calvi, todos los derechos reservados.
